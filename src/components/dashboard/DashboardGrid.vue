@@ -9,11 +9,29 @@
       :key="item.widget.widgetId"
       class="col-span-12 min-w-0"
       :class="getColSpanClass(item.widget.gridWidth)"
-      :style="advanced ? {gridColumn: (item.widget.gridPosX + 1) + ' / span ' + item.widget.gridWidth, gridRow: (item.widget.gridPosY + 1) + ' / span ' + item.widget.gridHeight, height: '100%', padding: '4px', direction: 'rtl'} : getWidgetContainerStyle(item.widget.gridHeight)"
+      :style="advanced
+        ? {
+            gridColumn: (item.widget.gridPosX + 1) + ' / span ' + item.widget.gridWidth,
+            gridRow: (item.widget.gridPosY + 1) + ' / span ' + item.widget.gridHeight,
+            height: '100%',
+            padding: '4px',
+            direction: 'rtl'
+          }
+        : getWidgetContainerStyle(item.widget.gridHeight)"
     >
+      <DateParameterizedWidget
+        v-if="item.widget.isVisible !== false && item.status === 'NEEDS_PARAMETERS'"
+        :key="JSON.stringify([item.widget.queryId, item.parameterSchema])"
+        :dashboard-id="dashboardId"
+        :widget="item.widget"
+        :schema="item.parameterSchema"
+        :renderer="getWidgetComponent(item.widget.widgetType)"
+        :refresh-version="refreshVersion"
+      />
+
       <component
-        v-if="item.widget.isVisible !== false"
         :is="getWidgetComponent(item.widget.widgetType)"
+        v-else-if="item.widget.isVisible !== false"
         :widget="item.widget"
         :data="item.data ?? []"
         :columns="item.columns ?? []"
@@ -35,8 +53,11 @@
 import KpiCard from './widgets/KpiCard.vue'
 import DataGridWidget from './widgets/DataGridWidget.vue'
 import ChartWidget from './widgets/ChartWidget.vue'
+import DateParameterizedWidget from './widgets/DateParameterizedWidget.vue'
 
 defineProps({
+  dashboardId: { type: Number, required: true },
+  refreshVersion: { type: Number, required: true },
   advanced: Boolean,
   widgets: {
     type: Array,
@@ -44,17 +65,7 @@ defineProps({
   }
 })
 
-/*
- * ارتفاع هر واحد گرید بر حسب پیکسل.
- * مثال:
- * gridHeight = 4
- * ارتفاع نهایی = 4 × 80 = 320px
- */
 const GRID_HEIGHT_UNIT = 80
-
-/*
- * محدودیت ارتفاع برای جلوگیری از ثبت مقادیر خراب یا غیرمنطقی.
- */
 const MIN_GRID_HEIGHT = 1
 const MAX_GRID_HEIGHT = 20
 
@@ -75,25 +86,17 @@ const spanClasses = {
 
 function normalizeGridWidth(width) {
   const numericWidth = Number(width)
-
-  if (!Number.isFinite(numericWidth)) {
-    return 4
-  }
-
+  if (!Number.isFinite(numericWidth)) return 4
   return Math.min(12, Math.max(1, Math.round(numericWidth)))
 }
 
 function getColSpanClass(width) {
-  const normalizedWidth = normalizeGridWidth(width)
-  return spanClasses[normalizedWidth]
+  return spanClasses[normalizeGridWidth(width)]
 }
 
 function normalizeGridHeight(height) {
   const numericHeight = Number(height)
-
-  if (!Number.isFinite(numericHeight)) {
-    return 4
-  }
+  if (!Number.isFinite(numericHeight)) return 4
 
   return Math.min(
     MAX_GRID_HEIGHT,
@@ -102,8 +105,7 @@ function normalizeGridHeight(height) {
 }
 
 function getWidgetContainerStyle(gridHeight) {
-  const normalizedHeight = normalizeGridHeight(gridHeight)
-  const heightInPixels = normalizedHeight * GRID_HEIGHT_UNIT
+  const heightInPixels = normalizeGridHeight(gridHeight) * GRID_HEIGHT_UNIT
 
   return {
     height: `${heightInPixels}px`,
@@ -112,9 +114,7 @@ function getWidgetContainerStyle(gridHeight) {
 }
 
 function getWidgetComponent(widgetType) {
-  const normalizedType = String(widgetType ?? '').toUpperCase()
-
-  switch (normalizedType) {
+  switch (String(widgetType ?? '').toUpperCase()) {
     case 'KPI':
       return KpiCard
 

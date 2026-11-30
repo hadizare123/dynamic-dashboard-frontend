@@ -4,7 +4,7 @@ import AppSidebar from "./components/AppSidebar.vue"
 
 <template>
   <div class="flex min-h-screen bg-[#17151C] text-gray-100" dir="rtl">
-    <AppSidebar />
+    <AppSidebar v-if="$route.name !== 'login'" />
     <div class="min-w-0 flex-1">
       <router-view />
     </div>

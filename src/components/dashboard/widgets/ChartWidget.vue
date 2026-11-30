@@ -1,49 +1,54 @@
 <template>
-  <div class="bg-[#292531] border border-gray-800 rounded-2xl shadow-xl flex flex-col h-full" :class="chartType === 'doughnut' ? 'p-4' : 'p-6'" dir="rtl">
-    <div class="flex justify-between items-center mb-4">
-      <h3 class="text-base font-bold text-white">{{ title }}</h3>
-      <span class="text-xs text-blue-400 font-mono bg-blue-500/10 px-2.5 py-1 rounded-full border border-blue-500/20">
-        {{ chartTypeLabel }}
-      </span>
-    </div>
+  <div class="chart-card" dir="rtl">
+    <div class="chart-content">
+      <header class="chart-header">
+        <h3>{{ title }}</h3>
+        <span class="chart-type">{{ chartTypeLabel }}</span>
+      </header>
 
-    <!-- کانتینر نمودار -->
-    <div class="relative min-h-0 min-w-0 flex-1 w-full">
-      <canvas ref="chartCanvas"></canvas>
+      <!-- Chart.js measures this dedicated parent, not the whole card. -->
+      <div class="chart-pane">
+        <canvas ref="chartCanvas" role="img" :aria-label="`${chartTypeLabel}: ${title}`"></canvas>
+      </div>
+
+      <button
+        v-if="!isDoughnut && entries.length"
+        type="button"
+        class="chart-data-toggle"
+        :aria-expanded="showDetails"
+        @click="showDetails = !showDetails"
+      >{{ showDetails ? 'بستن جزئیات' : 'مشاهدهٔ همهٔ داده‌ها' }}</button>
+
+      <div
+        v-if="entries.length && (isDoughnut || showDetails)"
+        class="chart-details"
+        role="region"
+        :aria-label="isDoughnut ? 'نام و مقدار برش‌ها' : 'داده‌های نمودار'"
+        tabindex="0"
+      >
+        <ul class="chart-data">
+          <li v-for="(entry, index) in entries" :key="index">
+            <span v-if="isDoughnut" class="chart-swatch" :style="{ backgroundColor: colors[index % colors.length] }" aria-hidden="true"></span>
+            <span class="chart-entry">
+              <span>{{ entry.label }}</span><bdi>{{ entry.displayValue }}</bdi>
+            </span>
+          </li>
+        </ul>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import {
-  Chart,
-  CategoryScale,
-  LinearScale,
-  LineController, LineElement, PointElement,
-  BarElement,
-  BarController,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-  DoughnutController,
-  PieController
+  Chart, CategoryScale, LinearScale, LineController, LineElement, PointElement,
+  BarElement, BarController, Tooltip, ArcElement, DoughnutController
 } from 'chart.js'
 
-// ثبت ماژول‌های لازم Chart.js
 Chart.register(
-  LineController, LineElement, PointElement,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  BarController,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-  DoughnutController,
-  PieController
+  LineController, LineElement, PointElement, CategoryScale, LinearScale,
+  BarElement, BarController, Tooltip, ArcElement, DoughnutController
 )
 
 const props = defineProps({
@@ -51,7 +56,13 @@ const props = defineProps({
   data: { type: Array, default: () => [] }
 })
 
+const colors = [
+  'rgba(59, 130, 246, 0.8)', 'rgba(16, 185, 129, 0.8)', 'rgba(245, 158, 11, 0.8)',
+  'rgba(139, 92, 246, 0.8)', 'rgba(236, 72, 153, 0.8)'
+]
+const numberFormat = new Intl.NumberFormat('fa-IR', { maximumSignificantDigits: 21 })
 const chartCanvas = ref(null)
+const showDetails = ref(false)
 let chartInstance = null
 
 const title = computed(() => props.widget.widgetTitle || 'نمودار آماری')
@@ -61,117 +72,265 @@ const settings = computed(() => {
   try { return JSON.parse(raw) ?? {} } catch { return {} }
 })
 
-// استخراج نوع نمودار از widgetProps یا widgetType
 const chartType = computed(() => {
-  if (settings.value.chartType) return settings.value.chartType
-
-  if (props.widget.widgetType === 'CHART_PIE') return 'doughnut'
-  if (props.widget.widgetType === 'CHART_LINE') return 'line'
+  const configured = settings.value.chartType
+  if (configured === 'pie' || configured === 'doughnut') return 'doughnut'
+  if (configured === 'line' || configured === 'bar') return configured
+  const type = String(props.widget.widgetType ?? '').toUpperCase()
+  if (type === 'CHART_PIE' || type === 'PIE') return 'doughnut'
+  if (type === 'CHART_LINE' || type === 'LINE') return 'line'
   return 'bar'
 })
-
-const chartTypeLabel = computed(() => {
-  return chartType.value === 'doughnut' ? 'نمودار دایره‌ای' : chartType.value === 'line' ? 'نمودار خطی' : 'نمودار ستونی'
-})
-
-onMounted(() => {
-  if (!chartCanvas.value || !props.data.length) return
-
-  // پارس کردن تنظیمات ویجت برای تشخیص محورها
+const isDoughnut = computed(() => chartType.value === 'doughnut')
+const chartTypeLabel = computed(() => isDoughnut.value ? 'نمودار دایره‌ای' : chartType.value === 'line' ? 'نمودار خطی' : 'نمودار ستونی')
+const entries = computed(() => {
   const xField = settings.value.labels ?? settings.value.x ?? 'product_category'
   const yField = settings.value.data ?? settings.value.y ?? 'total_orders'
+  return props.data.map(item => {
+    const raw = item[yField]
+    const value = raw == null ? null : Number(raw)
+    return {
+      label: String(item[xField] ?? 'نامشخص'),
+      value: Number.isFinite(value) ? value : null,
+      displayValue: raw == null ? '—' : typeof raw === 'number' ? numberFormat.format(raw) : String(raw)
+    }
+  })
+})
 
-  const labels = props.data.map(item => item[xField] ?? 'نامشخص')
-  const values = props.data.map(item => item[yField] == null ? null : Number(item[yField]))
-
-  const isDoughnut = chartType.value === 'doughnut'
-  const sliceOffset = 24
-  const sliceClearance = sliceOffset + 8
-
-  const config = {
-    plugins: [{
-      id: 'chartDepth',
-      beforeDatasetDraw(chart, { meta }) {
-        const context = chart.ctx
-        const depth = Math.min(8, Math.max(3, Math.round(chart.chartArea.height / 26)))
-        for (let layer = depth; layer > 0; layer--) {
-          context.save()
-          context.translate(-layer * 0.65, layer)
-          context.filter = 'brightness(' + (0.32 + 0.38 * (1 - layer / depth)) + ')'
-          if (meta.dataset) meta.dataset.draw(context, chart.chartArea)
-          for (const element of meta.data) {
-            if (!element.hidden && !element.skip) element.draw(context, chart.chartArea)
-          }
-          context.restore()
-        }
-      }
-    }],
-    type: isDoughnut ? 'doughnut' : chartType.value === 'line' ? 'line' : 'bar',
-    data: {
-      labels: labels,
-      datasets: [
-        {
-          label: title.value,
-          data: values,
-          backgroundColor: [
-            'rgba(59, 130, 246, 0.8)',
-            'rgba(16, 185, 129, 0.8)',
-            'rgba(245, 158, 11, 0.8)',
-            'rgba(139, 92, 246, 0.8)',
-            'rgba(236, 72, 153, 0.8)'
-          ],
-          borderColor: chartType.value === 'line' ? '#93c5fd' : 'rgba(255,255,255,0.65)',
-          borderWidth: chartType.value === 'line' ? 4 : 2,
-          pointRadius: 5,
-          pointBorderColor: '#dbeafe',
-          clip: isDoughnut ? sliceClearance : { left: 11, bottom: 15, right: 5, top: 5 },
-          borderRadius: isDoughnut ? 0 : 6,
-          ...(isDoughnut ? { hoverOffset: sliceOffset } : {})
-        }
-      ]
-    },
-    options: {
-      layout: { padding: isDoughnut ? sliceClearance : { left: 12, bottom: 16 } },
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          display: isDoughnut,
-          position: 'bottom',
-          labels: {
-            padding: 16,
-            color: '#9CA3AF',
-            font: { family: 'Tahoma', size: 12 }
-          }
-        },
-        tooltip: {
-          backgroundColor: '#1E1B26',
-          titleColor: '#FFFFFF',
-          bodyColor: '#E5E7EB',
-          borderColor: '#374151',
-          borderWidth: 1,
-          padding: 10
-        }
-      },
-      scales: isDoughnut ? {} : {
-        x: {
-          grid: { display: false, color: '#374151' },
-          ticks: { padding: 10, color: '#9CA3AF', font: { family: 'Tahoma', size: 11 } }
-        },
-        y: {
-          grid: { color: 'rgba(55, 65, 81, 0.4)' },
-          ticks: { color: '#9CA3AF', font: { family: 'Tahoma', size: 11 } }
-        }
-      }
+function applySizing(options, dataset, type, { width, height }) {
+  const isPie = type === 'doughnut'
+  const factor = Math.max(0.35, Math.min(1, width / 340, height / 240))
+  const fontSize = Math.max(9, Math.round(11 * factor))
+  options.layout.padding = isPie
+    ? Math.max(3, Math.round(12 * factor))
+    : { left: Math.round(9 * factor), bottom: Math.round(10 * factor) }
+  options.plugins.tooltip.padding = Math.max(4, Math.round(10 * factor))
+  options.plugins.tooltip.titleFont.size = fontSize
+  options.plugins.tooltip.bodyFont.size = fontSize
+  dataset.borderWidth = Math.max(1, Math.round((type === 'line' ? 4 : 2) * factor))
+  dataset.pointRadius = Math.max(2, Math.round(5 * factor))
+  if (isPie) {
+    dataset.hoverOffset = Math.round(24 * factor)
+    dataset.clip = dataset.hoverOffset + 8
+  } else {
+    const ticksPadding = Math.max(2, Math.round(10 * factor))
+    for (const axis of ['x', 'y']) {
+      options.scales[axis].ticks.padding = ticksPadding
+      options.scales[axis].ticks.font.size = fontSize
     }
   }
+}
 
-  chartInstance = new Chart(chartCanvas.value, config)
-})
-
-onBeforeUnmount(() => {
-  if (chartInstance) {
-    chartInstance.destroy()
+const depthPlugin = {
+  id: 'chartDepth',
+  beforeDatasetDraw(chart, { meta }) {
+    const context = chart.ctx
+    const depth = Math.min(8, Math.max(1, Math.round(chart.chartArea.height / 26)))
+    for (let layer = depth; layer > 0; layer--) {
+      context.save()
+      context.translate(-layer * 0.65, layer)
+      context.filter = 'brightness(' + (0.32 + 0.38 * (1 - layer / depth)) + ')'
+      if (meta.dataset) meta.dataset.draw(context, chart.chartArea)
+      for (const element of meta.data) {
+        if (!element.hidden && !element.skip) element.draw(context, chart.chartArea)
+      }
+      context.restore()
+    }
   }
-})
+}
+
+function renderChart() {
+  chartInstance?.destroy()
+  chartInstance = null
+  const canvas = chartCanvas.value
+  if (!canvas || !entries.value.length) return
+
+  const type = chartType.value
+  const isPie = type === 'doughnut'
+  const line = type === 'line'
+  const dataset = {
+    label: title.value,
+    data: entries.value.map(entry => entry.value),
+    backgroundColor: colors,
+    borderColor: line ? '#93c5fd' : 'rgba(255,255,255,0.65)',
+    pointBorderColor: '#dbeafe',
+    clip: { left: 11, bottom: 15, right: 5, top: 5 },
+    borderRadius: isPie ? 0 : 6
+  }
+  const ticks = () => ({ padding: 0, color: '#c5c9d0', font: { family: 'Tahoma', size: 11 } })
+  const options = {
+    layout: {},
+    responsive: true,
+    maintainAspectRatio: false,
+    onResize(chart, size) {
+      applySizing(chart.config.options, chart.data.datasets[0], type, size)
+    },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#1E1B26',
+        titleColor: '#FFFFFF',
+        bodyColor: '#E5E7EB',
+        borderColor: '#374151',
+        borderWidth: 1,
+        titleFont: { size: 11 },
+        bodyFont: { size: 11 }
+      }
+    },
+    scales: isPie ? {} : {
+      x: { grid: { display: false, color: '#374151' }, ticks: ticks() },
+      y: { grid: { color: 'rgba(55, 65, 81, 0.4)' }, ticks: ticks() }
+    }
+  }
+  applySizing(options, dataset, type, {
+    width: canvas.parentElement.clientWidth,
+    height: canvas.parentElement.clientHeight
+  })
+  chartInstance = new Chart(canvas, {
+    plugins: [depthPlugin],
+    type,
+    data: { labels: entries.value.map(entry => entry.label), datasets: [dataset] },
+    options
+  })
+}
+
+onMounted(renderChart)
+watch([chartType, title, entries], renderChart, { flush: 'post' })
+onBeforeUnmount(() => chartInstance?.destroy())
 </script>
+
+<style scoped>
+.chart-card {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  container-type: size;
+  overflow: auto;
+  border: 1px solid #1f2937;
+  border-radius: 1rem;
+  background: #292531;
+  color: #f3f4f6;
+  box-shadow: 0 8px 20px #0003;
+}
+
+.chart-content {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  padding: .5rem;
+  padding: clamp(.35rem, min(3cqi, 4cqb), 1rem);
+  gap: clamp(.25rem, min(2cqi, 2.5cqb), .65rem);
+}
+
+.chart-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .2rem .55rem;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+
+.chart-header h3 {
+  margin: 0;
+  font-size: clamp(.75rem, min(4cqi, 5cqb), 1rem);
+  font-weight: 700;
+}
+
+.chart-type {
+  padding: .12em .5em;
+  border: 1px solid #3b82f646;
+  border-radius: 1rem;
+  background: #3b82f61a;
+  color: #bfdbfe;
+  font-size: clamp(.63rem, min(3cqi, 4cqb), .75rem);
+}
+
+.chart-pane {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 3.75rem;
+  min-width: 0;
+}
+
+.chart-pane canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.chart-details {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  min-height: 1.85rem;
+  max-height: 42%;
+  min-width: 0;
+  padding: .2rem;
+  overflow: auto;
+  border: 1px solid #ffffff20;
+  border-radius: .6rem;
+  background: #15121e66;
+}
+
+.chart-data {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: .15rem .45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(.65rem, min(3.5cqi, 4.75cqb), .8rem);
+  line-height: 1.4;
+}
+
+.chart-data li {
+  display: flex;
+  align-items: baseline;
+  gap: .35rem;
+  min-width: 0;
+  padding: .15rem .25rem;
+}
+
+.chart-swatch {
+  flex: none;
+  width: .65em;
+  height: .65em;
+  border: 1px solid #ffffff60;
+  border-radius: 50%;
+}
+
+.chart-entry {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 .45rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chart-entry bdi { color: #bfdbfe; font-weight: 600; }
+
+.chart-data-toggle {
+  flex: none;
+  align-self: flex-start;
+  padding: .16em .5em;
+  border: 1px solid #3b82f646;
+  border-radius: .4rem;
+  background: #3b82f61a;
+  color: #bfdbfe;
+  font-size: clamp(.65rem, min(3.5cqi, 4.75cqb), .8rem);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.chart-data-toggle:focus-visible,
+.chart-details:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: -2px;
+}
+</style>

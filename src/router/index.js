@@ -1,7 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import MainView from '../views/MainView.vue'
+import { apiFetch, sessionUser } from '../api/authApi'
 
 const routes = [
+  { path: '/admin/users', component: () => import('../views/UserSettingsView.vue'), meta: { userAdmin: true } },
+  { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
   { path: '/admin/dashboard-design', component: () => import('../views/DashboardDesign.vue'), meta: { requiresAuth: true } },
   {
     path: '/',
@@ -18,6 +21,12 @@ const routes = [
     component: () => import('../views/DashboardSettingsView.vue'),
       meta: { requiresAuth: true, requiresAdmin: true }
     
+  },
+  {
+    path: '/admin/data-sources',
+    name: 'data-sources',
+    component: () => import('../views/DataSourceSettingsView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true }
   },
   {
     path: '/dashboard/:id',
@@ -41,6 +50,26 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes
+})
+
+router.beforeEach(async to => {
+  if (to.name === 'login') return true
+  try {
+    const response = await apiFetch('/api/auth/me')
+    if (response.ok) {
+      const user = await response.json()
+      sessionUser.value = user
+      return (to.meta.userAdmin || to.meta.requiresAdmin) && !user.isAdmin ? '/main' : true
+    }
+  } catch {}
+  sessionUser.value = null
+  return { name: 'login', query: { next: to.fullPath } }
+})
+
+window.addEventListener('dashboard-session-expired', () => {
+  if (router.currentRoute.value.name !== 'login') {
+    router.replace({ name: 'login', query: { next: router.currentRoute.value.fullPath } })
+  }
 })
 
 export default router

@@ -1,12 +1,43 @@
 <script setup>
+import { apiFetch as fetch } from '../api/authApi'
 import { computed, onMounted, ref } from 'vue'
+import WidgetThumbnail from '../components/dashboard/WidgetThumbnail.vue'
+import { useRoute } from 'vue-router'
+const route = useRoute()
 
 const catalog = ref([]), designs = ref([]), tiles = ref([]), original = ref([])
 const dashboard = ref(null), title = ref(''), selected = ref(null)
+const savedState = ref(''), switchDialog = ref(null), pendingDashboard = ref(null)
+const state = () => JSON.stringify({ title: title.value, tiles: tiles.value })
+const dirty = computed(() => savedState.value !== state())
+function requestSwitch(id) {
+  if (busy.value || id === dashboard.value && id !== null) return
+  if (dirty.value) {
+    pendingDashboard.value = id
+    switchDialog.value.showModal()
+  } else {
+    dashboard.value = id
+    openDesign()
+  }
+}
+function discardAndSwitch() {
+  dashboard.value = pendingDashboard.value
+  openDesign()
+  switchDialog.value.close()
+}
 const error = ref(''), message = ref(''), busy = ref(true), extraRows = ref(0)
 const start = ref(null), end = ref(null)
+const menuOpen = ref(true), search = ref(''), typeFilter = ref('')
+const filteredPool = computed(() => pool.value.filter(widget =>
+  widget.widgetTitle.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()) &&
+  (!typeFilter.value || widget.widgetType === typeFilter.value)))
+const widgetById = id => catalog.value.find(widget => widget.widgetId === id)
+function selectWidget(id) {
+  selected.value = id
+  menuOpen.value = false
+  start.value = end.value = null
+}
 const pool = computed(() => catalog.value.filter(widget =>
-  (widget.dashboardId == null || widget.dashboardId === dashboard.value) &&
   !tiles.value.some(tile => tile.id === widget.widgetId)))
 const rowCount = computed(() => Math.max(8, ...tiles.value.map(tile => tile.y + tile.height + 1)) + extraRows.value)
 const rectangle = computed(() => start.value && end.value ? {
@@ -23,13 +54,15 @@ async function request(path, options) {
 }
 function openDesign() {
   title.value = designs.value.find(item => item.dashboard_id === dashboard.value)?.title ?? ''
-  tiles.value = dashboard.value == null ? [] : catalog.value.filter(widget => widget.dashboardId === dashboard.value)
-    .map(widget => ({ id: widget.widgetId, x: widget.gridPosX, y: widget.gridPosY, width: widget.gridWidth, height: widget.gridHeight }))
+  tiles.value = dashboard.value == null ? [] : catalog.value.flatMap(widget =>
+    (widget.placements ?? []).filter(placement => placement.dashboardId === dashboard.value)
+      .map(placement => ({ id: widget.widgetId, x: placement.gridPosX, y: placement.gridPosY, width: placement.gridWidth, height: placement.gridHeight })))
   original.value = tiles.value.map(tile => tile.id)
   selected.value = null
   start.value = end.value = null
   extraRows.value = 0
   message.value = error.value = ''
+  savedState.value = state()
 }
 async function load() {
   const [widgets, dashboards] = await Promise.all([request('widgets'), request('widgets/dashboards')])
@@ -38,7 +71,18 @@ async function load() {
   openDesign()
 }
 onMounted(async () => {
-  try { await load() } catch (exception) { error.value = exception.message }
+  try {
+    await load()
+    if (route.query.dashboard != null) {
+      const id = Number(route.query.dashboard)
+      if (!designs.value.some(item => item.dashboard_id === id)) {
+        error.value = 'داشبورد انتخاب‌شده برای طراحی پیشرفته پیدا نشد.'
+      } else {
+        dashboard.value = id
+        openDesign()
+      }
+    }
+  } catch (exception) { error.value = exception.message }
   finally { busy.value = false }
 })
 function cell(event) {
@@ -89,26 +133,76 @@ async function save() {
 
 <template>
   <main dir="rtl" class="min-w-0 flex-1 p-5 text-gray-100 space-y-4">
-    <h1 class="text-xl font-bold">طراحی پیشرفته</h1>
-    <fieldset :disabled="busy" class="space-y-4">
-      <div class="flex flex-wrap items-center gap-3">
-        <label>طرح <select v-model="dashboard" @change="openDesign"><option :value="null">داشبورد جدید</option><option v-for="item in designs" :key="item.dashboard_id" :value="item.dashboard_id">{{ item.title }}</option></select></label>
-        <label>عنوان <input v-model="title" maxlength="100" placeholder="نام داشبورد" /></label>
-        <button :disabled="!title.trim()" @click="save">ذخیرهٔ چیدمان</button>
-        <router-link v-if="dashboard" :to="'/dashboard/' + dashboard">نمایش داشبورد</router-link>
+    <header class="design-header">
+      <div class="header-top">
+        <div>
+          <h1 class="text-xl font-bold">طراحی پیشرفته</h1>
+          <p class="mt-1 text-sm text-gray-400">داشبورد خود را انتخاب کنید یا یک طرح جدید بسازید.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <span role="status" class="save-status" :class="{ changed: dirty }">
+            {{ busy ? 'در حال پردازش…' : dirty ? 'تغییرات ذخیره نشده' : dashboard ? 'ذخیره شده' : 'طرح جدید' }}
+          </span>
+          <router-link v-if="dashboard" :to="'/dashboard/' + dashboard" target="_blank" rel="noopener" class="preview-link" title="نمایش آخرین نسخهٔ ذخیره‌شده">مشاهده داشبورد ↗</router-link>
+          <button type="button" class="save-button" :disabled="busy || !title.trim() || (!dirty && !!dashboard)" @click="save">
+            {{ busy ? 'لطفاً صبر کنید…' : dashboard ? 'ذخیره تغییرات' : 'ایجاد داشبورد' }}
+          </button>
+        </div>
       </div>
+      <div class="header-fields">
+        <label class="header-field">
+          <span>داشبوردهای ذخیره‌شده</span>
+          <select :disabled="busy" :value="dashboard ?? ''" @change="requestSwitch(Number($event.target.value)); $event.target.value = dashboard ?? ''">
+            <option value="" disabled>{{ designs.length ? 'انتخاب داشبورد…' : 'هنوز داشبورد پیشرفته‌ای ندارید' }}</option>
+            <option v-for="item in designs" :key="item.dashboard_id" :value="item.dashboard_id">{{ item.title }}</option>
+          </select>
+        </label>
+        <button type="button" class="new-button" :disabled="busy" @click="requestSwitch(null)">＋ داشبورد جدید</button>
+        <label class="header-field title-field">
+          <span>نام داشبورد <span class="text-rose-300">*</span></span>
+          <input v-model="title" :disabled="busy" maxlength="100" placeholder="مثلاً: گزارش فروش ماهانه" required />
+        </label>
+      </div>
+      <p v-if="message" role="status" class="mt-3 text-sm text-emerald-300">{{ message }}</p>
+      <p v-if="error" role="alert" class="mt-3 text-sm text-rose-300">{{ error }}</p>
+    </header>
+    <fieldset :disabled="busy" class="space-y-4">
       <p>یک ویجت را انتخاب کنید و روی شبکه از یک گوشه تا گوشهٔ دیگر بکشید؛ یا ویجت را مستقیماً روی شبکه رها کنید.</p>
-      <div class="flex flex-wrap items-center gap-2">
-        <strong>ویجت‌های آزاد</strong>
-        <button v-for="widget in pool" :key="widget.widgetId" draggable="true" :aria-pressed="selected === widget.widgetId"
-          @click="selected = widget.widgetId" @dragstart="$event.dataTransfer.setData('text/plain', String(widget.widgetId))">{{ widget.widgetTitle }}</button>
-        <router-link v-if="!pool.length" to="/admin/widget-settings">ساخت ویجت بدون داشبورد</router-link>
+      <div class="flex flex-wrap items-center gap-3">
+        <button :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">＋ افزودن ویجت</button>
+        <span>{{ tiles.length }} ویجت روی بوم · شبکهٔ ۱۲ ستونه</span>
+        <span v-if="selected" role="status" class="text-sky-300">انتخاب: {{ name(selected) }} — محدوده را روی بوم بکشید.</span>
+        <button v-if="selected" @click="selected = null; start = end = null">لغو انتخاب</button>
+      </div>
+      <div v-if="menuOpen" class="widget-menu" @keydown.esc="menuOpen = false">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+          <strong>کتابخانهٔ ویجت‌ها</strong>
+          <input v-model="search" type="search" aria-label="جستجوی ویجت" placeholder="جستجوی عنوان ویجت…" />
+          <select v-model="typeFilter" aria-label="نوع ویجت">
+            <option value="">همهٔ انواع</option>
+            <option v-for="type in [...new Set(pool.map(item => item.widgetType))]" :key="type" :value="type">{{ ({KPI:'کارت آماری',TABLE:'جدول',CHART_BAR:'میله‌ای',CHART_PIE:'حلقه‌ای',CHART_LINE:'خطی'})[type] || type }}</option>
+          </select>
+          <button @click="menuOpen = false" aria-label="بستن فهرست ویجت‌ها">×</button>
+        </div>
+        <div class="widget-cards">
+          <button v-for="widget in filteredPool" :key="widget.widgetId" class="widget-card" draggable="true"
+            :aria-pressed="selected === widget.widgetId" @click="selectWidget(widget.widgetId)"
+            @dragstart="$event.dataTransfer.setData('text/plain', String(widget.widgetId))">
+            <WidgetThumbnail :widget="widget" />
+            <strong>{{ widget.widgetTitle }}</strong>
+            <span class="block text-xs text-gray-400">#{{ widget.widgetId }} · {{ widget.gridWidth }} × {{ widget.gridHeight }} خانه {{ widget.isVisible === false ? '· غیرفعال' : '' }}</span>
+          </button>
+        </div>
+        <p v-if="!filteredPool.length" class="py-4 text-gray-400">ویجتی با این مشخصات برای افزودن موجود نیست.</p>
+        <router-link to="/admin/widget-settings" class="inline-block mt-3 text-sky-300">ساخت ویجت جدید ←</router-link>
       </div>
       <div class="board" dir="ltr" :style="{gridTemplateRows:'repeat(' + rowCount + ', 48px)'}"
         @pointerdown="begin" @pointermove="start && (end = cell($event))" @pointerup="finish" @pointercancel="start = end = null"
         @dragover.prevent @drop.prevent="drop">
         <article v-for="tile in tiles" :key="tile.id" :style="position(tile)" dir="rtl" class="tile">
           <strong>{{ name(tile.id) }}</strong>
+          <span class="text-xs text-gray-400"> · {{ tile.width }} × {{ tile.height }}</span>
+          <WidgetThumbnail :widget="widgetById(tile.id)" />
           <button @pointerdown.stop @click="selected = tile.id">تغییر محدوده</button>
           <button @pointerdown.stop @click="tiles = tiles.filter(item => item.id !== tile.id); selected = null">حذف از داشبورد</button>
         </article>
@@ -116,11 +210,30 @@ async function save() {
       </div>
       <button @click="extraRows += 4">افزودن ردیف به بوم</button>
     </fieldset>
-    <p role="alert" class="text-rose-300">{{ error }}</p><p role="status">{{ message }}</p>
+    <dialog ref="switchDialog" class="switch-dialog">
+      <h2 class="font-bold text-lg">تغییرات ذخیره نشده دارید</h2>
+      <p class="my-4 text-gray-300">با تعویض داشبورد، تغییرات فعلی از دست می‌رود. برای ذخیره، به طراحی برگردید.</p>
+      <div class="flex gap-3">
+        <button type="button" autofocus @click="switchDialog.close()">بازگشت به طراحی</button>
+        <button type="button" @click="discardAndSwitch">ادامه بدون ذخیره</button>
+      </div>
+    </dialog>
   </main>
 </template>
 
 <style scoped>
+.design-header { background:linear-gradient(125deg,#292535,#211f2b); border:1px solid #484152; border-radius:18px; padding:20px }
+.header-top { display:flex; justify-content:space-between; gap:16px; align-items:center; flex-wrap:wrap }
+.header-fields { display:flex; flex-wrap:wrap; gap:14px; align-items:end; margin-top:20px; padding-top:18px; border-top:1px solid #ffffff12 }
+.header-field { display:flex; flex:1 1 240px; flex-direction:column; gap:8px; min-width:0; font-size:13px }
+.header-field input,.header-field select { width:100%; min-height:42px }
+.new-button { min-height:42px }
+.save-status { font-size:12px; color:#94a3b8 }
+.save-status.changed { color:#fbbf24 }
+button.save-button { background:#2563eb; border-color:#3b82f6; padding:10px 20px; font-weight:600 }
+.preview-link { font-size:13px; color:#bae6fd }
+.switch-dialog { margin:auto; max-width:min(460px,90vw); background:#272331; color:#f1f5f9; padding:24px; border:1px solid #655b78; border-radius:16px }
+.switch-dialog::backdrop { background:#0009 }
 button, select, input { background:#302d39; border:1px solid #615b70; border-radius:.5rem; padding:.35rem .65rem }
 button[aria-pressed=true], button:hover { border-color:#60a5fa }
 button:disabled { opacity:.5 }
@@ -130,4 +243,10 @@ button:disabled { opacity:.5 }
 .tile,.preview { min-width:0; margin:2px; border-radius:.4rem; padding:.3rem; border:1px solid #5a81af; background:#26384c; overflow:auto }
 .tile button { margin-inline:.25rem; font-size:.75rem }
 .preview { pointer-events:none; z-index:1; background:#60a5fa55; border-color:#93c5fd }
+.widget-menu { padding:16px; border:1px solid #475569; background:#1d1b26; border-radius:16px }
+.widget-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; max-height:320px; overflow:auto }
+.widget-card { text-align:right; padding:12px; background:#292634; transition:border-color .15s,background .15s }
+.widget-card:hover { background:#303247 }
+.widget-card strong { display:block; margin:8px 0; overflow-wrap:anywhere }
+button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid #7dd3fc; outline-offset:3px }
 </style>

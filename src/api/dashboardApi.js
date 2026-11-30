@@ -1,25 +1,33 @@
-const BASE_URL = 'http://127.0.0.1:8000'
+import { apiFetch } from './authApi'
 
+async function responseData(response) {
+  const payload = await response.json().catch(() => null)
 
+  if (!response.ok) {
+    const detail =
+      typeof payload?.detail === 'string'
+        ? payload.detail
+        : `خطا در ارتباط با سرور: ${response.status}`
+
+    throw Object.assign(new Error(detail), { status: response.status })
+  }
+
+  if (!payload) throw new Error('پاسخ سرور معتبر نیست.')
+
+  return payload
+}
 
 export async function fetchDashboard(dashboardId) {
-  try {
-    const response = await fetch(`${BASE_URL}/dashboards/${dashboardId}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      // اگر از سشن استفاده می‌کنی برای ارسال کوکی لاگین:
-      credentials: 'include' 
-    });
+  return responseData(await apiFetch(`/dashboards/${dashboardId}`))
+}
 
-    if (!response.ok) {
-      throw new Error(`خطا در ارتباط با سرور: ${response.status}`);
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error("API Error:", error);
-    throw error;
-  }
+export async function fetchWidgetData(dashboardId, widgetId, parameters, signal) {
+  return responseData(
+    await apiFetch(`/dashboards/${dashboardId}/widgets/${widgetId}/data`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ parameters }),
+      signal
+    })
+  )
 }

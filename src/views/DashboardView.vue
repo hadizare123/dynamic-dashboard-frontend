@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { fetchDashboard } from '../api/dashboardApi'
+import { sessionUser } from '../api/authApi'
 import DashboardGrid from '../components/dashboard/DashboardGrid.vue'
 
 const route = useRoute()
@@ -10,31 +11,23 @@ const route = useRoute()
 const rawResponse = ref(null)
 const loading = ref(true)
 const refreshing = ref(false)
+const refreshVersion = ref(0)
 const errorMessage = ref('')
 const lastUpdatedAt = ref(null)
 
 let refreshTimer = null
 let requestVersion = 0
 
-/**
- * شناسه داشبورد از مسیر /dashboard/:id
- */
 const dashboardId = computed(() => {
   const id = Number(route.params.id)
   return Number.isFinite(id) && id > 0 ? id : 1
 })
 
-/**
- * اطلاعات اصلی داشبورد
- */
 const dashboardMeta = computed(() => {
   if (!rawResponse.value) return null
   return rawResponse.value.dashboard || rawResponse.value
 })
 
-/**
- * لیست ویجت‌ها
- */
 const widgetList = computed(() => {
   if (!rawResponse.value) return []
 
@@ -43,9 +36,6 @@ const widgetList = computed(() => {
     : []
 })
 
-/**
- * تنظیمات تم ارسال‌شده از بک‌اند
- */
 const themeConfig = computed(() => {
   const defaultTheme = {
     bg: '#17151C',
@@ -54,47 +44,31 @@ const themeConfig = computed(() => {
   }
 
   const config = dashboardMeta.value?.themeConfig
-
   if (!config) return defaultTheme
 
   if (typeof config === 'object') {
-    return {
-      ...defaultTheme,
-      ...config
-    }
+    return { ...defaultTheme, ...config }
   }
 
   try {
-    return {
-      ...defaultTheme,
-      ...JSON.parse(config)
-    }
+    return { ...defaultTheme, ...JSON.parse(config) }
   } catch (error) {
     console.warn('Dashboard themeConfig is not valid JSON:', error)
     return defaultTheme
   }
 })
 
-/**
- * متغیرهای CSS مربوط به تم
- */
 const dashboardStyle = computed(() => ({
   '--dashboard-bg': themeConfig.value.bg,
   '--dashboard-accent': themeConfig.value.accent,
   '--dashboard-card-bg': themeConfig.value.card_bg
 }))
 
-/**
- * فاصله رفرش خودکار بر حسب ثانیه
- */
 const refreshRate = computed(() => {
   const rate = Number(dashboardMeta.value?.refreshRateSec)
   return Number.isFinite(rate) && rate > 0 ? rate : 30
 })
 
-/**
- * زمان آخرین بروزرسانی
- */
 const formattedLastUpdated = computed(() => {
   if (!lastUpdatedAt.value) return 'هنوز بروزرسانی نشده'
 
@@ -105,14 +79,14 @@ const formattedLastUpdated = computed(() => {
   }).format(lastUpdatedAt.value)
 })
 
-const stopAutoRefresh = () => {
+function stopAutoRefresh() {
   if (refreshTimer !== null) {
     window.clearInterval(refreshTimer)
     refreshTimer = null
   }
 }
 
-const startAutoRefresh = () => {
+function startAutoRefresh() {
   stopAutoRefresh()
 
   refreshTimer = window.setInterval(() => {
@@ -122,10 +96,7 @@ const startAutoRefresh = () => {
   }, refreshRate.value * 1000)
 }
 
-/**
- * دریافت اطلاعات داشبورد
- */
-const loadDashboard = async (isRefresh = false) => {
+async function loadDashboard(isRefresh = false) {
   const currentRequest = ++requestVersion
   const requestedDashboardId = dashboardId.value
 
@@ -140,12 +111,13 @@ const loadDashboard = async (isRefresh = false) => {
   try {
     const response = await fetchDashboard(requestedDashboardId)
 
-    // نتیجه درخواست قدیمی را پس از تغییر مسیر اعمال نکن.
+    // پاسخ درخواست قدیمی نباید جای داده‌های داشبورد جدید را بگیرد.
     if (currentRequest !== requestVersion) return
 
-    // پشتیبانی از خروجی مستقیم و خروجی axios
     rawResponse.value = response?.data ?? response
     lastUpdatedAt.value = new Date()
+
+    if (isRefresh) refreshVersion.value++
 
     startAutoRefresh()
   } catch (error) {
@@ -153,9 +125,12 @@ const loadDashboard = async (isRefresh = false) => {
 
     console.error('Dashboard loading error:', error)
 
-    errorMessage.value =
-      error?.response?.data?.message ||
-      'خطا در دریافت اطلاعات داشبورد. وضعیت سرویس Spring Boot را بررسی کنید.'
+    if ([401, 403, 404].includes(error.status)) {
+      rawResponse.value = null
+      stopAutoRefresh()
+    }
+
+    errorMessage.value = error?.message || 'خطا در دریافت اطلاعات داشبورد.'
   } finally {
     if (currentRequest === requestVersion) {
       loading.value = false
@@ -164,16 +139,12 @@ const loadDashboard = async (isRefresh = false) => {
   }
 }
 
-const refreshDashboard = () => {
+function refreshDashboard() {
   if (!loading.value && !refreshing.value) {
     loadDashboard(true)
   }
 }
 
-/**
- * اگر همان کامپوننت برای شناسه داشبورد دیگری استفاده شد،
- * داده‌های قبلی را پاک کن و داشبورد جدید را بگیر.
- */
 watch(dashboardId, () => {
   stopAutoRefresh()
   rawResponse.value = null
@@ -200,7 +171,6 @@ onBeforeUnmount(() => {
     :style="dashboardStyle"
     dir="rtl"
   >
-    <!-- نورهای پس‌زمینه -->
     <div class="background-effects" aria-hidden="true">
       <div class="orb orb-purple"></div>
       <div class="orb orb-blue"></div>
@@ -209,29 +179,19 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="relative z-10 mx-auto max-w-[1600px] px-4 py-6 md:px-8 md:py-8">
-      <!-- Loading -->
-      <section
-        v-if="loading"
-        class="flex min-h-[75vh] items-center justify-center"
-      >
+      <section v-if="loading" class="flex min-h-[75vh] items-center justify-center">
         <div class="glass-panel flex flex-col items-center rounded-3xl px-12 py-10">
           <div class="loader-ring">
             <div class="loader-core"></div>
           </div>
 
-          <h2 class="mt-6 text-lg font-bold text-white">
-            در حال بارگذاری داشبورد
-          </h2>
-
-          <p class="mt-2 text-sm text-gray-400">
-            داده‌ها در حال دریافت از سرور هستند...
-          </p>
+          <h2 class="mt-6 text-lg font-bold text-white">در حال بارگذاری داشبورد</h2>
+          <p class="mt-2 text-sm text-gray-400">داده‌ها در حال دریافت از سرور هستند...</p>
         </div>
       </section>
 
-      <!-- Error -->
       <section
-        v-else-if="errorMessage"
+        v-else-if="errorMessage && !dashboardMeta"
         class="flex min-h-[75vh] items-center justify-center"
       >
         <div class="glass-panel error-panel w-full max-w-xl rounded-3xl p-8">
@@ -243,19 +203,9 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="flex-1">
-              <h2 class="text-lg font-bold text-white">
-                دریافت اطلاعات ناموفق بود
-              </h2>
-
-              <p class="mt-2 text-sm leading-7 text-red-200/80">
-                {{ errorMessage }}
-              </p>
-
-              <button
-                type="button"
-                class="action-button mt-5"
-                @click="loadDashboard()"
-              >
+              <h2 class="text-lg font-bold text-white">دریافت اطلاعات ناموفق بود</h2>
+              <p class="mt-2 text-sm leading-7 text-red-200/80">{{ errorMessage }}</p>
+              <button type="button" class="action-button mt-5" @click="loadDashboard()">
                 تلاش مجدد
               </button>
             </div>
@@ -263,18 +213,11 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- Dashboard -->
       <template v-else-if="dashboardMeta">
-        <!-- هدر ثابت و بدون افکت transform -->
         <header class="glass-header mb-7 rounded-3xl p-5 md:p-7">
-          <div
-            class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between"
-          >
-            <!-- اطلاعات داشبورد -->
+          <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div class="flex min-w-0 items-start gap-4">
-              <div
-                class="dashboard-icon flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl"
-              >
+              <div class="dashboard-icon flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl">
                 <svg
                   class="h-7 w-7"
                   viewBox="0 0 24 24"
@@ -315,10 +258,7 @@ onBeforeUnmount(() => {
                   <span class="text-blue-300">
                     کد داشبورد:
                     <strong class="font-mono font-medium">
-                      {{
-                        dashboardMeta.dashboardCode ||
-                        dashboardMeta.dashboardId
-                      }}
+                      {{ dashboardMeta.dashboardCode || dashboardMeta.dashboardId }}
                     </strong>
                   </span>
 
@@ -332,22 +272,22 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <!-- کنترل‌های بروزرسانی -->
             <div class="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
+              <router-link
+                v-if="sessionUser?.isAdmin && dashboardMeta.layoutType === 'ADVANCED'"
+                :to="{ path: '/admin/dashboard-design', query: { dashboard: dashboardMeta.dashboardId } }"
+                class="inline-flex items-center justify-center rounded-2xl border border-blue-400/40 bg-blue-500/15 px-4 py-3 text-sm font-semibold text-blue-200 hover:bg-blue-500/25"
+              >
+                ویرایش طراحی
+              </router-link>
+
               <div class="status-box rounded-2xl px-4 py-3">
                 <div class="flex items-center gap-2">
                   <span class="relative flex h-2.5 w-2.5">
-                    <span
-                      class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"
-                    ></span>
-                    <span
-                      class="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400"
-                    ></span>
+                    <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"></span>
+                    <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
                   </span>
-
-                  <span class="text-xs font-bold text-emerald-300">
-                    بروزرسانی خودکار فعال
-                  </span>
+                  <span class="text-xs font-bold text-emerald-300">بروزرسانی خودکار فعال</span>
                 </div>
 
                 <p class="mt-1.5 text-[11px] text-gray-500">
@@ -379,57 +319,52 @@ onBeforeUnmount(() => {
                   />
                 </svg>
 
-                <span>
-                  {{ refreshing ? 'در حال بروزرسانی' : 'بروزرسانی' }}
-                </span>
+                <span>{{ refreshing ? 'در حال بروزرسانی' : 'بروزرسانی' }}</span>
               </button>
             </div>
           </div>
         </header>
 
-        <!-- وضعیت رفرش -->
-        <div
-          v-if="refreshing"
-          class="mb-4 flex items-center gap-2 text-xs text-blue-300"
-        >
+        <div v-if="refreshing" class="mb-4 flex items-center gap-2 text-xs text-blue-300">
           <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-blue-400"></span>
           در حال دریافت جدیدترین داده‌ها...
         </div>
 
-        <!-- ویجت‌ها -->
+        <p
+          v-if="errorMessage"
+          role="alert"
+          class="mb-4 rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-sm text-rose-200"
+        >
+          بروزرسانی ناموفق بود: {{ errorMessage }}
+        </p>
+
         <section v-if="widgetList.length">
-          <DashboardGrid :widgets="widgetList" :advanced="dashboardMeta?.layoutType === 'ADVANCED'" />
+          <DashboardGrid
+            :key="dashboardId"
+            :dashboard-id="dashboardId"
+            :widgets="widgetList"
+            :refresh-version="refreshVersion"
+            :advanced="dashboardMeta.layoutType === 'ADVANCED'"
+          />
         </section>
 
-        <!-- حالت بدون ویجت -->
         <section
           v-else
           class="glass-panel flex min-h-[420px] flex-col items-center justify-center rounded-3xl p-8 text-center"
         >
-          <div
-            class="flex h-20 w-20 items-center justify-center rounded-3xl border border-white/10 bg-white/5 text-4xl"
-          >
+          <div class="flex h-20 w-20 items-center justify-center rounded-3xl border border-white/10 bg-white/5 text-4xl">
             📊
           </div>
 
-          <h2 class="mt-5 text-xl font-bold text-white">
-            ویجتی برای نمایش وجود ندارد
-          </h2>
+          <h2 class="mt-5 text-xl font-bold text-white">ویجتی برای نمایش وجود ندارد</h2>
 
           <p class="mt-2 max-w-md text-sm leading-7 text-gray-400">
             برای این داشبورد هنوز ویجت فعالی تعریف نشده است.
           </p>
         </section>
 
-        <!-- فوتر -->
-        <footer
-          class="mt-8 flex flex-col gap-2 border-t border-white/5 py-5 text-[11px] text-gray-600 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <span>
-            داشبورد داینامیک ·
-            {{ dashboardMeta.dashboardCode || dashboardMeta.dashboardId }}
-          </span>
-
+        <footer class="mt-8 flex flex-col gap-2 border-t border-white/5 py-5 text-[11px] text-gray-600 sm:flex-row sm:items-center sm:justify-between">
+         
           <span v-if="dashboardMeta.createdBy">
             ایجادکننده: {{ dashboardMeta.createdBy }}
           </span>
@@ -448,21 +383,9 @@ onBeforeUnmount(() => {
   position: relative;
   isolation: isolate;
   background:
-    radial-gradient(
-      circle at 82% 15%,
-      rgba(115, 83, 190, 0.18),
-      transparent 28%
-    ),
-    radial-gradient(
-      circle at 12% 70%,
-      rgba(16, 185, 129, 0.1),
-      transparent 30%
-    ),
-    radial-gradient(
-      circle at 50% 110%,
-      rgba(59, 130, 246, 0.12),
-      transparent 35%
-    ),
+    radial-gradient(circle at 82% 15%, rgba(115, 83, 190, 0.18), transparent 28%),
+    radial-gradient(circle at 12% 70%, rgba(16, 185, 129, 0.1), transparent 30%),
+    radial-gradient(circle at 50% 110%, rgba(59, 130, 246, 0.12), transparent 35%),
     var(--dashboard-bg);
 }
 
@@ -505,12 +428,12 @@ onBeforeUnmount(() => {
   left: -170px;
   width: 390px;
   height: 390px;
-  background: rgba(59, 130, 246, 0.12);
+  background: rgba(59, 130, 246, 0.24);
 }
 
 .orb-green {
-  right: 22%;
-  bottom: -220px;
+  right: 8%;
+  bottom: -170px;
   width: 460px;
   height: 460px;
   background: rgba(16, 185, 129, 0.1);
@@ -521,11 +444,10 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.1),
-    rgba(255, 255, 255, 0.035) 50%,
-    rgba(255, 255, 255, 0.06)
+    rgba(255, 255, 255, 0.065),
+    rgba(255, 255, 255, 0.025)
   );
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(20px) saturate(135%);
   -webkit-backdrop-filter: blur(20px) saturate(135%);
   box-shadow:
@@ -550,22 +472,16 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-/*
- * عمداً هیچ استایل .dashboard-header، انیمیشن ورود
- * یا transform برای هاور هدر تعریف نشده است.
- * ظاهر هدر از .glass-header در src/main.css می‌آید.
- */
-
 .dashboard-icon {
   color: #c4b5fd;
   background: linear-gradient(
     145deg,
     rgba(139, 92, 246, 0.24),
-    rgba(59, 130, 246, 0.1)
+    rgba(139, 92, 246, 0.1)
   );
   border: 1px solid rgba(167, 139, 250, 0.25);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
     0 10px 25px rgba(76, 29, 149, 0.22);
 }
 

@@ -264,9 +264,10 @@
 </template>
 
 <script setup>
+import { apiFetch as fetch } from '../api/authApi'
 import { ref, reactive, onMounted } from 'vue'
 
-const API_BASE = 'http://127.0.0.1:8000'
+const API_BASE = ''
 
 const dashboards = ref([])
 const is_loading = ref(false)

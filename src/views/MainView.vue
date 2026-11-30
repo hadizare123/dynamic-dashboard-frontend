@@ -1,4 +1,5 @@
 <script setup>
+import { apiFetch as fetch } from '../api/authApi'
 import { onMounted, ref } from 'vue'
 
 const dashboards = ref([])
@@ -9,7 +10,7 @@ async function loadDashboards() {
   loading.value = true
   loadFailed.value = false
   try {
-    const response = await fetch('http://127.0.0.1:8000/dashboards/list')
+    const response = await fetch('/dashboards/list')
     if (!response.ok) throw new Error(String(response.status))
     const list = await response.json()
     if (!Array.isArray(list)) throw new Error('Invalid dashboard list')

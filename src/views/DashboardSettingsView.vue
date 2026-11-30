@@ -1,4 +1,5 @@
 <script setup>
+import { apiFetch as fetch } from '../api/authApi'
 import { computed, onMounted, reactive, ref } from 'vue'
 
 const sources = ref([])
@@ -22,20 +23,34 @@ const empty_form = () => ({
   report_title: '',
   description: '',
   sql_text: '',
-  is_active: true
+  is_active: true,
+  parameter_schema: []
 })
 
 const form = reactive(empty_form())
+let next_parameter_key = 0
+
+function parameter_row({ name = '', label = '', required = false } = {}) {
+  return { key: ++next_parameter_key, name, label, required }
+}
+
+function add_parameter() {
+  form.parameter_schema.push(parameter_row())
+}
 
 async function check_response(response) {
   if (!response.ok) {
     if (response.status === 403) {
       throw new Error('دسترسی غیرمجاز (خطای امنیتی یا CSRF)')
     }
-    const error_text = await response.text().catch(() => '')
-    throw new Error(
-      `خطای HTTP ${response.status}${error_text ? ` - ${error_text}` : ''}`
-    )
+    const body = await response.json().catch(() => null)
+    const detail = body?.detail
+    if (typeof detail === 'string') throw new Error(detail)
+    if (Array.isArray(detail)) {
+      const messages = detail.map(item => item.msg?.replace(/^Value error, /, '')).filter(Boolean)
+      if (messages.length) throw new Error(messages.join('؛ '))
+    }
+    throw new Error(`خطای HTTP ${response.status}`)
   }
   const text = await response.text()
   return text ? JSON.parse(text) : {}
@@ -76,6 +91,7 @@ function start_edit(query) {
   form.description = query.description ?? ''
   form.sql_text = query.sql_text ?? ''
   form.is_active = query.is_active ?? true
+  form.parameter_schema = (query.parameter_schema ?? []).map(parameter_row)
 
   error.value = ''
   message.value = ''
@@ -162,6 +178,26 @@ async function save_query() {
     return
   }
 
+  const parameter_schema = form.parameter_schema.map(({ name, label, required }) => ({
+    name: name.trim(), label: label.trim(), type: 'date', required
+  }))
+  const names = new Set()
+  for (const [index, parameter] of parameter_schema.entries()) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(parameter.name)) {
+      error.value = `نام پارامتر تاریخ ردیف ${index + 1} باید با حرف انگلیسی یا زیرخط شروع شود و فقط حرف انگلیسی، عدد یا زیرخط داشته باشد.`
+      return
+    }
+    if (!parameter.label) {
+      error.value = `عنوان نمایشی پارامتر ${parameter.name} را وارد کنید.`
+      return
+    }
+    if (names.has(parameter.name)) {
+      error.value = `نام پارامتر ${parameter.name} تکراری است.`
+      return
+    }
+    names.add(parameter.name)
+  }
+
   saving.value = true
   const is_update = is_editing.value
 
@@ -182,7 +218,8 @@ async function save_query() {
         report_title: form.report_title,
         description: form.description,
         sql_text: form.sql_text,
-        is_active: form.is_active
+        is_active: form.is_active,
+        parameter_schema
       })
     })
 
@@ -318,6 +355,52 @@ onMounted(load_data)
               />
             </label>
 
+            <fieldset :disabled="saving || deleting" class="space-y-3 rounded-xl border border-white/15 p-4">
+              <legend class="px-2 text-sm font-semibold text-gray-100">پارامترهای تاریخ</legend>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="text-sm leading-6 text-gray-400">
+                  نام را بدون دونقطه وارد کنید. نمونهٔ استفاده در SQL:
+                  <code dir="ltr" class="inline-block text-emerald-200">CAST(:from_date AS date)</code>
+                </p>
+                <button
+                  type="button"
+                  class="rounded-lg border border-emerald-400/30 px-3 py-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-500/10 disabled:opacity-50"
+                  @click="add_parameter"
+                >افزودن پارامتر تاریخ</button>
+              </div>
+              <p v-if="!form.parameter_schema.length" class="text-sm text-gray-400">
+                هنوز پارامتر تاریخی تعریف نشده است.
+              </p>
+              <div
+                v-for="(parameter, index) in form.parameter_schema"
+                :key="parameter.key"
+                class="space-y-3 rounded-lg border border-white/10 bg-white/[0.03] p-3"
+              >
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <label class="block space-y-2 text-sm">
+                    <span>نام در SQL</span>
+                    <input v-model.trim="parameter.name" dir="ltr" maxlength="64" placeholder="from_date" class="form-control font-mono" />
+                  </label>
+                  <label class="block space-y-2 text-sm">
+                    <span>عنوان برای کاربر</span>
+                    <input v-model.trim="parameter.label" maxlength="120" placeholder="از تاریخ" class="form-control" />
+                  </label>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <label class="flex cursor-pointer items-center gap-2 text-sm">
+                    <input v-model="parameter.required" type="checkbox" class="h-4 w-4 accent-emerald-500" />
+                    ورود تاریخ اجباری است
+                  </label>
+                  <button
+                    type="button"
+                    :aria-label="`حذف پارامتر ردیف ${index + 1}`"
+                    class="rounded-lg px-3 py-2 text-sm text-rose-200 hover:bg-rose-500/10 disabled:opacity-50"
+                    @click="form.parameter_schema.splice(index, 1)"
+                  >حذف</button>
+                </div>
+              </div>
+            </fieldset>
+
             <label
               class="flex w-fit cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-medium text-gray-100 transition hover:bg-white/[0.07]"
             >
@@ -380,6 +463,7 @@ onMounted(load_data)
               <p class="font-semibold text-gray-100">{{ query.report_title }}</p>
               <p class="mt-1 text-sm text-gray-400">
                 #{{ query.query_id }} · {{ query.is_active ? 'فعال' : 'غیرفعال' }}
+                <span v-if="query.parameter_schema?.length"> · {{ query.parameter_schema.length }} پارامتر تاریخ</span>
               </p>
             </div>
 

@@ -112,6 +112,14 @@
               ساخت کوئری
             </router-link>
             <router-link
+              v-if="isAdmin"
+              :to="{ name: 'data-sources' }"
+              class="block rounded-lg px-3 py-2 text-sm transition"
+              :class="isActive('/admin/data-sources') ? 'text-blue-400 font-medium bg-blue-600/10' : 'text-gray-400 hover:text-white hover:bg-gray-800/50'"
+            >
+              منابع داده
+            </router-link>
+            <router-link
               to="/admin/widget-settings"
               :class="[
                 'block px-3 py-2 rounded-lg text-sm transition',
@@ -121,6 +129,7 @@
               ساخت ویجت
             </router-link>
 
+            <router-link v-if="isAdmin" to="/admin/users" class="block p-2 text-sm text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg">مدیریت کاربران</router-link>
             <router-link to="/admin/dashboard-create" class="block p-2 text-sm text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg">
              ساخت داشبورد
              </router-link>
@@ -144,16 +153,38 @@
         isCollapsed ? 'text-center' : 'text-center whitespace-nowrap'
       ]"
     >
-      {{ isCollapsed ? 'v1.0' : 'سیستم یکپارچه داده‌ها - نسخه ۱.۰' }}
+      <button type="button" :disabled="loggingOut" title="خروج از حساب" aria-label="خروج از حساب"
+        class="mb-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2.5 font-semibold text-rose-200 transition hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300 disabled:opacity-50" @click="signOut">
+        <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17l-5-5 5-5M5 12h11M14 3h5a2 2 0 012 2v14a2 2 0 01-2 2h-5"/></svg>
+        <span v-if="!isCollapsed">{{ loggingOut ? 'در حال خروج…' : 'خروج از حساب' }}</span>
+      </button>
+      <p v-if="logoutError" role="alert" class="text-rose-300">{{ logoutError }}</p>
+      
     </div>
   </aside>
 </template>
 
 <script setup>
+import { apiFetch as fetch } from '../api/authApi'
 import { ref, computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { logout } from '../api/authApi'
+const router = useRouter()
+const loggingOut = ref(false), logoutError = ref('')
+async function signOut() {
+  loggingOut.value = true
+  logoutError.value = ''
+  try {
+    const response = await logout()
+    if (!response.ok) throw new Error()
+    await router.replace('/login')
+  } catch { logoutError.value = 'خروج انجام نشد؛ دوباره تلاش کنید.' }
+  finally { loggingOut.value = false }
+}
 
 const route = useRoute()
+const isAdmin = ref(false)
+fetch('/api/auth/me').then(response => response.ok ? response.json() : null).then(user => { isAdmin.value = Boolean(user?.isAdmin) }).catch(() => {})
 const isCollapsed = ref(window.matchMedia("(max-width: 767px)").matches)
 const settingsOpen = ref(true)
 
@@ -167,7 +198,7 @@ async function loadDashboards() {
   loading.value = true
   loadFailed.value = false
   try {
-    const response = await fetch('http://127.0.0.1:8000/dashboards/list')
+    const response = await fetch('/dashboards/list')
     if (!response.ok) throw new Error(String(response.status))
     const list = await response.json()
     if (!Array.isArray(list)) throw new Error('Invalid dashboard list')
@@ -189,7 +220,7 @@ watch(() => dashboardsOpen.value && !isCollapsed.value, visible => {
 }, { immediate: true })
 
 const isActive = (path) => route.path === path
-const isSettingsActive = computed(() => ['/dashboard/settings', '/admin/widget-settings'].includes(route.path))
+const isSettingsActive = computed(() => ['/dashboard/settings', '/admin/data-sources', '/admin/widget-settings', '/admin/users'].includes(route.path))
 
 const toggleSettings = () => {
   if (isCollapsed.value) {

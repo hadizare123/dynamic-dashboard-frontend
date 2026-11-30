@@ -1,6 +1,9 @@
 <script setup>
+import { apiFetch as fetch } from '../api/authApi'
+import DateParameterFields from '../components/dashboard/DateParameterFields.vue'
+import { dateParameterValues } from '../components/dashboard/dateParameters.js'
 import { kpiColor } from '../components/dashboard/widgets/kpiColor.js'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 
 const API = '/api/admin/dashboard/widgets'
 const dashboards = ref([])
@@ -25,7 +28,7 @@ const grid_fields = [
   { key: 'gridHeight', label: 'ارتفاع', min: 1 }
 ]
 const empty_form = () => ({
-  dashboardId: null, queryId: null, widgetTitle: '', widgetType: 'TABLE',
+  dashboardIds: [], queryId: null, widgetTitle: '', widgetType: 'TABLE',
   gridPosX: 0, gridPosY: 0, gridWidth: 6, gridHeight: 4,
   widgetProps: {}, sortOrder: 0, isVisible: true
 })
@@ -45,31 +48,75 @@ const isGrid = computed(() => ['TABLE', 'GRID', 'DATAGRID', 'DATA_GRID'].include
 const columnRows = ref([])
 const columnsLoading = ref(false)
 const columnsError = ref('')
-const retryColumns = ref(0)
-watch([() => form.queryId, isGrid, editing_id, retryColumns], async ([id, grid, widgetId], _, onCleanup) => {
-  const controller = new AbortController()
-  onCleanup(() => controller.abort())
+const noParameters = []
+const sampleSchema = computed(() => queries.value.find(query => query.query_id === form.queryId)?.parameter_schema ?? noParameters)
+const sampleDates = ref({})
+const sampleControls = ref(null)
+const columnsReady = ref(false)
+const columnsPending = computed(() => Boolean(columnsLoading.value || columnsError.value || (sampleSchema.value.length && !columnsReady.value)))
+let columnRequest = null
+
+watch([() => form.queryId, editing_id, sampleSchema], ([id]) => {
+  columnRequest?.abort()
+  columnRequest = null
+  sampleDates.value = {}
   columnRows.value = []
   columnsError.value = ''
-  columnsLoading.value = Boolean(id)
-  if (!id) return
-  const widget = widgets.value.find(item => item.widgetId === widgetId && item.queryId === id)
+  columnsLoading.value = false
+  columnsReady.value = false
+  if (id && !sampleSchema.value.length) readColumns()
+})
+onBeforeUnmount(() => columnRequest?.abort())
+
+async function readColumns() {
+  const id = form.queryId
+  if (!id || columnsLoading.value) return
+  columnsError.value = ''
+  const options = {}
+  if (sampleSchema.value.length) {
+    const invalidInput = sampleControls.value?.querySelector('input:invalid')
+    if (invalidInput) {
+      invalidInput.reportValidity()
+      return
+    }
+    try {
+      const parameters = dateParameterValues(sampleSchema.value, sampleDates.value)
+      Object.assign(options, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ parameters })
+      })
+    } catch (exception) {
+      columnsError.value = exception.message
+      return
+    }
+  }
+
+  const controller = new AbortController()
+  columnRequest = controller
+  columnsLoading.value = true
+  const widget = widgets.value.find(item => item.widgetId === editing_id.value && item.queryId === id)
   const titles = widget?.columnTitles ?? {}
   try {
-    const keys = await check_response(await fetch('/api/admin/dashboard/queries/' + id + '/columns', { signal: controller.signal }))
+    const keys = await check_response(await fetch('/api/admin/dashboard/queries/' + id + '/columns', { ...options, signal: controller.signal }))
     if (controller.signal.aborted) return
+    if (!Array.isArray(keys) || !keys.every(key => typeof key === 'string')) throw new Error('فهرست ستون‌ها معتبر نیست.')
     for (const field of ['label', 'value', 'column']) {
       if (!keys.includes(presentation[field])) presentation[field] = ''
     }
+    const editedTitles = new Map(columnRows.value.map(column => [column.key, column.title]))
     columnRows.value = keys.map(key => ({
-      key, title: Object.hasOwn(titles, key) ? titles[key] : key
+      key, title: editedTitles.get(key) ?? (Object.hasOwn(titles, key) ? titles[key] : key)
     }))
+    columnsReady.value = true
   } catch (exception) {
     if (!controller.signal.aborted) columnsError.value = exception.message
   } finally {
-    if (!controller.signal.aborted) columnsLoading.value = false
+    if (columnRequest === controller) {
+      columnRequest = null
+      columnsLoading.value = false
+    }
   }
-})
+}
 
 async function check_response(response) {
   const text = await response.text()
@@ -126,7 +173,7 @@ function cancel_edit() {
 }
 
 async function save_widget() {
-  if (columnsLoading.value || columnsError.value) return
+  if (columnsPending.value) return
   if (loading.value || saving.value || deleting.value) return
   error.value = ''
   message.value = ''
@@ -277,13 +324,30 @@ onMounted(load_data)
               <input v-model.trim="form.widgetTitle" required maxlength="150" placeholder="مثلاً: فروش ماهانه" class="form-control" />
             </label>
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-              <label class="block space-y-2">
-                <span class="block text-sm font-semibold text-gray-100">داشبورد (اختیاری)</span>
-                <select v-model="form.dashboardId" class="form-control">
-                  <option :value="null">بدون داشبورد</option>
-                  <option v-for="dashboard in dashboards" :key="dashboard.dashboard_id" :value="dashboard.dashboard_id">{{ dashboard.title }}</option>
-                </select>
-              </label>
+              <div class="space-y-2">
+                <span class="block text-sm font-semibold text-gray-100">داشبوردها (اختیاری؛ چند انتخاب)</span>
+                <details class="relative" @keydown.esc="$event.currentTarget.open = false"
+                  @focusout="!$event.currentTarget.contains($event.relatedTarget) && ($event.currentTarget.open = false)">
+                  <summary class="form-control cursor-pointer">
+                    {{ form.dashboardIds.length ? form.dashboardIds.length + ' داشبورد انتخاب شده' : 'انتخاب داشبوردها…' }}
+                  </summary>
+                  <div class="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-gray-600 bg-[#292531] p-2 shadow-xl">
+                    <label v-for="dashboard in dashboards" :key="dashboard.dashboard_id" class="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 hover:bg-white/10">
+                      <input type="checkbox" v-model="form.dashboardIds" :value="dashboard.dashboard_id" class="accent-emerald-500" />
+                      {{ dashboard.title }}
+                    </label>
+                    <p v-if="!dashboards.length" class="p-2 text-sm text-gray-400">داشبوردی موجود نیست.</p>
+                  </div>
+                </details>
+                <div class="flex flex-wrap gap-2">
+                  <span v-for="dashboard in dashboards.filter(item => form.dashboardIds.includes(item.dashboard_id))" :key="dashboard.dashboard_id"
+                    class="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
+                    <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                    {{ dashboard.title }}
+                    <button type="button" :aria-label="'حذف انتخاب ' + dashboard.title" @click="form.dashboardIds = form.dashboardIds.filter(id => id !== dashboard.dashboard_id)">×</button>
+                  </span>
+                </div>
+              </div>
               <label class="block space-y-2">
                 <span class="block text-sm font-semibold text-gray-100">کوئری منبع <span class="text-rose-400">*</span></span>
                 <select v-model="form.queryId" required class="form-control">
@@ -308,10 +372,18 @@ onMounted(load_data)
             </div>
             <fieldset v-if="form.queryId" class="space-y-3">
               <legend>{{ isGrid ? 'عنوان ستون‌های جدول' : 'تنظیمات نمایشی' }}</legend>
-              <p v-if="columnsLoading">در حال خواندن ستون‌ها…</p>
-              <p v-else-if="columnsError" role="alert">{{ columnsError }}
-                <button type="button" @click="retryColumns++">تلاش دوباره</button>
+              <div v-if="sampleSchema.length" ref="sampleControls" class="space-y-2 rounded-xl border border-white/10 p-3">
+                <h3 class="text-sm font-bold">تاریخ‌های نمونه</h3>
+                <p class="text-xs text-gray-400">فقط برای خواندن نام ستون‌ها؛ این تاریخ‌ها در ویجت ذخیره نمی‌شوند.</p>
+                <DateParameterFields v-model="sampleDates" :schema="sampleSchema" @keydown.enter.prevent="readColumns" />
+                <button type="button" :disabled="columnsLoading" @click="readColumns"
+                  class="rounded-lg border border-sky-400/40 px-3 py-2 text-sm text-sky-200 disabled:opacity-50">خواندن ستون‌ها</button>
+              </div>
+              <p v-if="columnsLoading" role="status">در حال خواندن ستون‌ها…</p>
+              <p v-else-if="columnsError" role="alert" class="text-rose-300">{{ columnsError }}
+                <button v-if="!sampleSchema.length" type="button" @click="readColumns">تلاش دوباره</button>
               </p>
+              <template v-if="columnsReady">
               <template v-if="isGrid"><label v-for="column in columnRows" :key="column.key" class="flex items-center gap-3">
                 <span dir="auto">{{ column.key }}</span>
                 <input v-model="column.title" class="form-control" :placeholder="column.key" />
@@ -338,6 +410,7 @@ onMounted(load_data)
                   <input v-model="presentation.color" type="color" class="h-10 w-16 cursor-pointer rounded" />
                 </label>
               </template>
+              </template>
             </fieldset>
             <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
               <label v-for="field in grid_fields" :key="field.key" class="block space-y-2">
@@ -353,7 +426,7 @@ onMounted(load_data)
             <div class="flex flex-wrap gap-3">
               <button
                 type="submit"
-                :disabled="loading || saving || deleting"
+                :disabled="loading || saving || deleting || columnsPending"
                 class="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300/60 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {{ saving ? 'در حال ذخیره...' : is_editing ? 'ذخیره تغییرات' : 'ثبت ویجت' }}

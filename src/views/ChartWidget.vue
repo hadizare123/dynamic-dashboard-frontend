@@ -1,137 +1,221 @@
+<template>
+  <div
+    class="bg-[#292531] border border-gray-800 rounded-2xl shadow-xl flex flex-col h-full"
+    :class="chartType === 'doughnut' ? 'p-4' : 'p-6'"
+    dir="rtl"
+  >
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="text-base font-bold text-white">{{ title }}</h3>
+      <span
+        class="text-xs text-blue-400 font-mono bg-blue-500/10 px-2.5 py-1 rounded-full border border-blue-500/20"
+      >
+        {{ chartTypeLabel }}
+      </span>
+    </div>
+
+    <div class="relative min-h-0 min-w-0 flex-1 w-full">
+      <canvas v-if="data.length" ref="chartCanvas"></canvas>
+      <p v-else class="p-3 text-center text-sm text-gray-400">
+        داده‌ای برای نمایش وجود ندارد.
+      </p>
+    </div>
+  </div>
+</template>
+
 <script setup>
-import { onMounted, onUnmounted, ref, watch, computed } from 'vue'
-import Chart from 'chart.js/auto'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import {
+  Chart,
+  CategoryScale,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  BarElement,
+  BarController,
+  Title,
+  Tooltip,
+  Legend,
+  ArcElement,
+  DoughnutController,
+  PieController
+} from 'chart.js'
+
+Chart.register(
+  LineController,
+  LineElement,
+  PointElement,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  BarController,
+  Title,
+  Tooltip,
+  Legend,
+  ArcElement,
+  DoughnutController,
+  PieController
+)
 
 const props = defineProps({
   widget: { type: Object, required: true },
-  data: { type: Array, default: () => [] },
-  columns: { type: Array, default: () => [] },
-  status: { type: String, default: 'OK' }
+  data: { type: Array, default: () => [] }
 })
 
-const canvasRef = ref(null)
+const chartCanvas = ref(null)
 let chartInstance = null
 
-/* ---------- پارس تنظیمات ویجت ---------- */
-const props_ = computed(() => {
-  const raw = props.widget?.widgetProps
-  if (!raw) return {}
-  if (typeof raw === 'object') return raw
-  try { return JSON.parse(raw) } catch { return {} }
-})
+const title = computed(() => props.widget.widgetTitle || 'نمودار آماری')
 
-/* ---------- تشخیص نوع نمودار ---------- */
-const chartType = computed(() => {
-  const type = props.widget?.widgetType?.toLowerCase() || ''
-  if (type.includes('pie')) return 'pie'
-  if (type.includes('line')) return 'line'
-  if (type.includes('doughnut')) return 'doughnut'
-  return 'bar' // پیش‌فرض
-})
+const settings = computed(() => {
+  const raw = props.widget.widgetProps
+  if (typeof raw !== 'string') return raw ?? {}
 
-/* ---------- آماده‌سازی دیتا برای Chart.js ---------- */
-const prepareData = () => {
-  const rows = props.data || []
-  if (rows.length === 0) return { labels: [], datasets: [] }
-
-  // ۱. پیدا کردن ستون لیبل (اولین ستون متنی)
-  const labelKey = props_.value.labelColumn || Object.keys(rows[0]).find(k => typeof rows[0][k] === 'string') || 'id'
-  
-  // ۲. پیدا کردن ستون مقدار (اولین ستون عددی)
-  const valueKey = props_.value.valueColumn || Object.keys(rows[0]).find(k => !isNaN(Number(rows[0][k])) && k !== labelKey) || 'value'
-
-  const labels = rows.map(r => r[labelKey])
-  const values = rows.map(r => Number(r[valueKey]))
-
-  const colors = [
-    '#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#0ea5e9'
-  ]
-
-  return {
-    labels,
-    datasets: [{
-      label: props.widget.widgetTitle || 'مقدار',
-      data: values,
-      backgroundColor: chartType.value === 'pie' || chartType.value === 'doughnut' ? colors : '#6366f1cc',
-      borderColor: '#6366f1',
-      borderWidth: 1,
-      borderRadius: 6,
-      hoverOffset: 15
-    }]
+  try {
+    return JSON.parse(raw) ?? {}
+  } catch {
+    return {}
   }
+})
+
+const chartType = computed(() => {
+  if (settings.value.chartType) return settings.value.chartType
+  if (props.widget.widgetType === 'CHART_PIE') return 'doughnut'
+  if (props.widget.widgetType === 'CHART_LINE') return 'line'
+  return 'bar'
+})
+
+const chartTypeLabel = computed(() => {
+  if (chartType.value === 'doughnut') return 'نمودار دایره‌ای'
+  if (chartType.value === 'line') return 'نمودار خطی'
+  return 'نمودار ستونی'
+})
+
+function destroyChart() {
+  chartInstance?.destroy()
+  chartInstance = null
 }
 
-/* ---------- رندر نمودار ---------- */
-const renderChart = () => {
-  if (chartInstance) chartInstance.destroy()
-  if (!canvasRef.value) return
+function renderChart() {
+  if (!chartCanvas.value || !props.data.length) {
+    destroyChart()
+    return
+  }
+
+  const xField = settings.value.labels ?? settings.value.x ?? 'product_category'
+  const yField = settings.value.data ?? settings.value.y ?? 'total_orders'
+
+  const labels = props.data.map(item => item[xField] ?? 'نامشخص')
+  const values = props.data.map(item => item[yField] == null ? null : Number(item[yField]))
+
+  const isDoughnut = chartType.value === 'doughnut'
+  const type = isDoughnut ? 'doughnut' : chartType.value === 'line' ? 'line' : 'bar'
+
+  if (chartInstance?.config.type === type && chartInstance.canvas === chartCanvas.value) {
+    chartInstance.data.labels = labels
+    chartInstance.data.datasets[0].label = title.value
+    chartInstance.data.datasets[0].data = values
+    chartInstance.update('none')
+    return
+  }
+
+  destroyChart()
+
+  const sliceOffset = 24
+  const sliceClearance = sliceOffset + 8
 
   const config = {
-    type: chartType.value,
-    data: prepareData(),
+    plugins: [
+      {
+        id: 'chartDepth',
+        beforeDatasetDraw(chart, { meta }) {
+          const context = chart.ctx
+          const depth = Math.min(8, Math.max(3, Math.round(chart.chartArea.height / 26)))
+
+          for (let layer = depth; layer > 0; layer--) {
+            context.save()
+            context.translate(-layer * 0.65, layer)
+            context.filter = 'brightness(' + (0.32 + 0.38 * (1 - layer / depth)) + ')'
+
+            if (meta.dataset) meta.dataset.draw(context, chart.chartArea)
+
+            for (const element of meta.data) {
+              if (!element.hidden && !element.skip) element.draw(context, chart.chartArea)
+            }
+
+            context.restore()
+          }
+        }
+      }
+    ],
+    type,
+    data: {
+      labels,
+      datasets: [
+        {
+          label: title.value,
+          data: values,
+          backgroundColor: [
+            'rgba(59, 130, 246, 0.8)',
+            'rgba(16, 185, 129, 0.8)',
+            'rgba(245, 158, 11, 0.8)',
+            'rgba(139, 92, 246, 0.8)',
+            'rgba(236, 72, 153, 0.8)'
+          ],
+          borderColor: chartType.value === 'line' ? '#93c5fd' : 'rgba(255,255,255,0.65)',
+          borderWidth: chartType.value === 'line' ? 4 : 2,
+          pointRadius: 5,
+          pointBorderColor: '#dbeafe',
+          clip: isDoughnut ? sliceClearance : { left: 11, bottom: 15, right: 5, top: 5 },
+          borderRadius: isDoughnut ? 0 : 6,
+          ...(isDoughnut ? { hoverOffset: sliceOffset } : {})
+        }
+      ]
+    },
     options: {
+      layout: { padding: isDoughnut ? sliceClearance : { left: 12, bottom: 16 } },
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
         legend: {
-          display: chartType.value === 'pie' || chartType.value === 'doughnut',
+          display: isDoughnut,
           position: 'bottom',
-          labels: { color: '#94a3b8', font: { family: 'Vazirmatn, sans-serif', size: 11 } }
+          labels: {
+            padding: 16,
+            color: '#9CA3AF',
+            font: { family: 'Tahoma', size: 12 }
+          }
         },
         tooltip: {
-          bodyFont: { family: 'Vazirmatn' },
-          titleFont: { family: 'Vazirmatn' }
+          backgroundColor: '#1E1B26',
+          titleColor: '#FFFFFF',
+          bodyColor: '#E5E7EB',
+          borderColor: '#374151',
+          borderWidth: 1,
+          padding: 10
         }
       },
-      scales: chartType.value === 'bar' || chartType.value === 'line' ? {
-        y: { 
-          beginAtZero: true, 
-          grid: { color: 'rgba(255,255,255,0.05)' },
-          ticks: { color: '#64748b', font: { size: 10 } }
+      scales: isDoughnut ? {} : {
+        x: {
+          grid: { display: false, color: '#374151' },
+          ticks: { padding: 10, color: '#9CA3AF', font: { family: 'Tahoma', size: 11 } }
         },
-        x: { 
-          grid: { display: false },
-          ticks: { color: '#64748b', font: { family: 'Vazirmatn', size: 10 } }
+        y: {
+          grid: { color: 'rgba(55, 65, 81, 0.4)' },
+          ticks: { color: '#9CA3AF', font: { family: 'Tahoma', size: 11 } }
         }
-      } : {}
+      }
     }
   }
 
-  chartInstance = new Chart(canvasRef.value, config)
+  chartInstance = new Chart(chartCanvas.value, config)
 }
 
-// گوش دادن به تغییرات دیتا برای آپدیت لحظه‌ای
-watch(() => props.data, () => renderChart(), { deep: true })
+watch(
+  [chartCanvas, () => props.data, settings, chartType, title],
+  renderChart,
+  { flush: 'post' }
+)
 
-onMounted(() => renderChart())
-onUnmounted(() => { if (chartInstance) chartInstance.destroy() })
+onBeforeUnmount(destroyChart)
 </script>
-
-<template>
-  <div class="glass-card relative flex h-full flex-col overflow-hidden rounded-2xl p-5">
-    <div class="mb-4 flex items-center justify-between">
-      <h3 class="text-sm font-medium text-slate-300">
-        {{ widget.widgetTitle || 'نمودار' }}
-      </h3>
-      <div class="h-2 w-2 rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.6)]"></div>
-    </div>
-
-    <div class="relative flex-1 min-h-[200px]">
-      <template v-if="status === 'OK' && data.length > 0">
-        <canvas ref="canvasRef"></canvas>
-      </template>
-      
-      <template v-else-if="status !== 'OK'">
-        <div class="flex h-full flex-col items-center justify-center text-rose-400">
-          <span class="text-xs">خطا در بارگذاری داده</span>
-        </div>
-      </template>
-
-      <template v-else>
-        <div class="flex h-full items-center justify-center text-slate-600">
-          <span class="text-xs italic">داده‌ای یافت نشد</span>
-        </div>
-      </template>
-    </div>
-  </div>
-</template>
