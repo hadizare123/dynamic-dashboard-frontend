@@ -34,6 +34,9 @@
 
       <!-- لینک‌های منو -->
       <nav class="space-y-2">
+        <router-link to="/systems" title="انتخاب سامانه" class="flex items-center justify-center gap-2 rounded-xl border border-white/10 px-2 py-3 text-sm text-sky-300 hover:bg-white/5">
+          <span aria-hidden="true">▦</span><span v-if="!isCollapsed">انتخاب سامانه</span>
+        </router-link>
         <!-- منوهای عادی -->
         <router-link
           to="/main"

@@ -1,8 +1,8 @@
 <script setup>
 import { ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { login } from '../api/authApi'
-const route = useRoute(), router = useRouter()
+const router = useRouter()
 const username = ref(''), password = ref(''), visible = ref(false), busy = ref(false), error = ref('')
 async function submit() {
   if (busy.value) return
@@ -15,8 +15,7 @@ async function submit() {
       throw new Error(typeof body.detail === 'string' ? body.detail : 'ورود انجام نشد؛ اطلاعات را بررسی کنید.')
     }
     password.value = ''
-    const next = route.query.next
-    await router.replace(typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : '/main')
+    await router.replace('/systems')
   } catch (exception) {
     error.value = exception instanceof TypeError ? 'ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.' : exception.message
   } finally { busy.value = false }
@@ -27,8 +26,8 @@ async function submit() {
   <main class="login-page" dir="rtl">
     <form class="login-card" @submit.prevent="submit">
       <div class="brand-mark" aria-hidden="true">▦</div>
-      <h1>ورود به سامانه داشبورد</h1>
-      <p class="intro">برای دسترسی به داشبوردها، وارد حساب خود شوید.</p>
+      <h1>ورود به سامانه‌ها</h1>
+      <p class="intro">برای دسترسی به داشبورد و بایگانی اسناد، وارد حساب خود شوید.</p>
       <fieldset :disabled="busy">
         <label for="username">نام کاربری</label>
         <input id="username" v-model="username" name="username" autocomplete="username" autocapitalize="none"

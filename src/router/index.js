@@ -1,14 +1,17 @@
+import { documentRoutes } from '../modules/documents/routes'
 import { createRouter, createWebHistory } from 'vue-router'
 import MainView from '../views/MainView.vue'
 import { apiFetch, sessionUser } from '../api/authApi'
 
 const routes = [
+  { path: '/systems', name: 'systems', component: () => import('../views/SystemsView.vue'), meta: { standalone: true } },
+  ...documentRoutes,
   { path: '/admin/users', component: () => import('../views/UserSettingsView.vue'), meta: { userAdmin: true } },
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
   { path: '/admin/dashboard-design', component: () => import('../views/DashboardDesign.vue'), meta: { requiresAuth: true } },
   {
     path: '/',
-    redirect: '/main'
+    redirect: '/systems'
   },
   {
     path: '/main',

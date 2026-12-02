@@ -28,7 +28,7 @@ const grid_fields = [
   { key: 'gridHeight', label: 'ارتفاع', min: 1 }
 ]
 const empty_form = () => ({
-  dashboardIds: [], queryId: null, widgetTitle: '', widgetType: 'TABLE',
+  dashboardIds: [], queryId: null, dataSource: 'QUERY', widgetTitle: '', widgetType: 'TABLE',
   gridPosX: 0, gridPosY: 0, gridWidth: 6, gridHeight: 4,
   widgetProps: {}, sortOrder: 0, isVisible: true
 })
@@ -40,11 +40,69 @@ function loadPresentation(settings = {}) {
   Object.assign(presentation, {
     label: settings.labels ?? settings.x ?? '', value: settings.data ?? settings.y ?? '',
     operation: match?.[1].toUpperCase() ?? 'SUM', column: match ? (match[2].trim() === '*' ? '' : match[2].trim()) : display,
-    unit: settings.unit ?? 'تومان', color: kpiColor(settings.color)
+    unit: settings.unit ?? 'تومان', color: kpiColor(settings.color),
+    showTotals: settings.showTotals !== false,
+    columnTotals: { ...settings.columnTotals }
   })
 }
 loadPresentation()
 const isGrid = computed(() => ['TABLE', 'GRID', 'DATAGRID', 'DATA_GRID'].includes(form.widgetType))
+const isExcel = computed(() => form.widgetType === 'TABLE' && form.dataSource === 'EXCEL')
+const excelTable = ref(null)
+const excelColumns = ref([])
+const excelLoading = ref(false)
+const excelError = ref('')
+let excelRequest = null
+
+function resetExcel() {
+  excelRequest?.abort()
+  excelRequest = null
+  excelTable.value = null
+  excelColumns.value = []
+  excelLoading.value = false
+  excelError.value = ''
+}
+
+async function readExcel(url, options = {}, titles = {}) {
+  excelRequest?.abort()
+  const controller = new AbortController()
+  excelRequest = controller
+  excelLoading.value = true
+  excelError.value = ''
+  try {
+    const table = await check_response(await fetch(url, { ...options, signal: controller.signal }))
+    if (controller.signal.aborted) return
+    if (!Array.isArray(table?.headers) || !table.headers.length || !Array.isArray(table.rows) || !table.rows.length) {
+      throw new Error('پاسخ پیش‌نمایش اکسل معتبر نیست.')
+    }
+    excelTable.value = table
+    excelColumns.value = table.headers.map((header, index) => {
+      const key = `c${index + 1}`
+      return { key, title: titles[key] ?? header, header }
+    })
+  } catch (exception) {
+    if (!controller.signal.aborted) excelError.value = exception.message
+  } finally {
+    if (excelRequest === controller) {
+      excelRequest = null
+      excelLoading.value = false
+    }
+  }
+}
+
+function selectExcel(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  if (!/\.xlsx$/i.test(file.name) || file.size > 2 * 1024 * 1024 || !file.size) {
+    excelError.value = 'یک فایل .xlsx غیرخالی با حجم حداکثر ۲ مگابایت انتخاب کنید.'
+    return
+  }
+  readExcel(API + '/excel-preview', {
+    method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file
+  })
+}
+
 const columnRows = ref([])
 const columnsLoading = ref(false)
 const columnsError = ref('')
@@ -53,10 +111,18 @@ const sampleSchema = computed(() => queries.value.find(query => query.query_id =
 const sampleDates = ref({})
 const sampleControls = ref(null)
 const columnsReady = ref(false)
-const columnsPending = computed(() => Boolean(columnsLoading.value || columnsError.value || (sampleSchema.value.length && !columnsReady.value)))
+const columnsPending = computed(() => isExcel.value
+  ? excelLoading.value || !excelTable.value
+  : Boolean(columnsLoading.value || columnsError.value || (sampleSchema.value.length && !columnsReady.value)))
 let columnRequest = null
 
-watch([() => form.queryId, editing_id, sampleSchema], ([id]) => {
+watch(() => form.widgetType, type => {
+  if (type !== 'TABLE') form.dataSource = 'QUERY'
+})
+watch(isExcel, active => {
+  if (!active) resetExcel()
+})
+watch([() => form.queryId, editing_id, sampleSchema, isExcel], ([id]) => {
   columnRequest?.abort()
   columnRequest = null
   sampleDates.value = {}
@@ -64,13 +130,16 @@ watch([() => form.queryId, editing_id, sampleSchema], ([id]) => {
   columnsError.value = ''
   columnsLoading.value = false
   columnsReady.value = false
-  if (id && !sampleSchema.value.length) readColumns()
+  if (!isExcel.value && id && !sampleSchema.value.length) readColumns()
 })
-onBeforeUnmount(() => columnRequest?.abort())
+onBeforeUnmount(() => {
+  columnRequest?.abort()
+  excelRequest?.abort()
+})
 
 async function readColumns() {
   const id = form.queryId
-  if (!id || columnsLoading.value) return
+  if (isExcel.value || !id || columnsLoading.value) return
   columnsError.value = ''
   const options = {}
   if (sampleSchema.value.length) {
@@ -150,17 +219,20 @@ async function load_data() {
 
 function toggle_form() { is_form_open.value = !is_form_open.value }
 function reset_form() {
+  resetExcel()
   editing_id.value = null
   Object.assign(form, empty_form())
   loadPresentation()
 }
 function start_edit(widget) {
   if (loading.value || saving.value || deleting.value) return
+  resetExcel()
   editing_id.value = widget.widgetId
   const defaults = empty_form()
   for (const key of Object.keys(defaults)) form[key] = widget[key] ?? defaults[key]
   form.widgetProps = typeof widget.widgetProps === 'string' ? JSON.parse(widget.widgetProps || '{}') : { ...widget.widgetProps }
   loadPresentation(form.widgetProps)
+  if (isExcel.value) readExcel(API + '/' + widget.widgetId + '/excel', {}, widget.columnTitles ?? {})
   error.value = ''
   message.value = ''
   is_form_open.value = true
@@ -178,6 +250,11 @@ async function save_widget() {
   error.value = ''
   message.value = ''
   const props = { ...form.widgetProps }
+  if (isGrid.value) {
+    props.showTotals = presentation.showTotals
+    props.columnTotals = Object.fromEntries((isExcel.value ? excelColumns.value : columnRows.value)
+      .map(column => [column.key, presentation.columnTotals[column.key] ?? presentation.showTotals]))
+  }
   if (form.widgetType.startsWith('CHART')) {
     if (![presentation.label, presentation.value].every(key => columnRows.value.some(column => column.key === key))) {
       error.value = 'ستون برچسب و ستون مقدار نمودار را انتخاب کنید.'
@@ -191,22 +268,26 @@ async function save_widget() {
     Object.assign(props, { unit: presentation.unit, color: presentation.color,
       display: presentation.operation + '(' + (presentation.column || '*') + ')' })
   }
-  if (!form.widgetTitle.trim() || !form.queryId) {
-    error.value = 'عنوان ویجت و کوئری منبع را وارد کنید.'
+  if (!form.widgetTitle.trim() || (!isExcel.value && !form.queryId)) {
+    error.value = 'عنوان ویجت و منبع داده را وارد کنید.'
     return
   }
   if (grid_fields.some(field => !Number.isInteger(form[field.key]) || form[field.key] < field.min || (field.max !== undefined && form[field.key] > field.max)) || !Number.isInteger(form.sortOrder) || form.gridPosX + form.gridWidth > 12) {
     error.value = 'مقادیر چیدمان باید عدد صحیح باشند و موقعیت و عرض ویجت در محدودهٔ ۱۲ ستون قرار بگیرند.'
     return
   }
+  const { dataSource, ...fields } = form
+  const titles = isExcel.value ? excelColumns.value : columnRows.value
   saving.value = true
   const is_update = is_editing.value
   try {
     await check_response(await fetch(is_update ? API + '/' + editing_id.value : API, {
       method: is_update ? 'PUT' : 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...form, widgetTitle: form.widgetTitle.trim(), widgetProps: props,
-        columnTitles: isGrid.value ? Object.fromEntries(columnRows.value.map(({ key, title }) => [key, title.trim() || key])) : {} })
+      body: JSON.stringify({ ...fields, widgetTitle: form.widgetTitle.trim(), widgetProps: props,
+        queryId: isExcel.value ? null : fields.queryId,
+        ...(isExcel.value ? { excelTable: excelTable.value } : {}),
+        columnTitles: isGrid.value ? Object.fromEntries(titles.map(({ key, title, header }) => [key, title.trim() || header || key])) : {} })
     }))
     reset_form()
     message.value = is_update ? 'ویجت با موفقیت ویرایش شد.' : 'ویجت با موفقیت ثبت شد.'
@@ -348,7 +429,14 @@ onMounted(load_data)
                   </span>
                 </div>
               </div>
-              <label class="block space-y-2">
+              <label v-if="form.widgetType === 'TABLE'" class="block space-y-2">
+                <span class="block text-sm font-semibold text-gray-100">منبع دادهٔ جدول</span>
+                <select v-model="form.dataSource" class="form-control">
+                  <option value="QUERY">کوئری</option>
+                  <option value="EXCEL">فایل اکسل</option>
+                </select>
+              </label>
+              <label v-if="!isExcel" class="block space-y-2">
                 <span class="block text-sm font-semibold text-gray-100">کوئری منبع <span class="text-rose-400">*</span></span>
                 <select v-model="form.queryId" required class="form-control">
                   <option :value="null" disabled>انتخاب کوئری...</option>
@@ -370,7 +458,38 @@ onMounted(load_data)
                 <input v-model.number="form.sortOrder" type="number" required step="1" class="form-control" />
               </label>
             </div>
-            <fieldset v-if="form.queryId" class="space-y-3">
+            <fieldset v-if="isExcel" class="space-y-3 rounded-xl border border-white/10 p-3">
+              <legend>بارگذاری و پیش‌نمایش اکسل</legend>
+              <label class="block space-y-2">
+                <span>{{ excelTable ? 'جایگزینی فایل اکسل' : 'انتخاب فایل اکسل' }}</span>
+                <input type="file" accept=".xlsx" :disabled="excelLoading" class="form-control" @change="selectExcel" />
+              </label>
+              <p class="text-xs text-gray-400">فقط .xlsx تا ۲ مگابایت و حداکثر ۴۰ ستون؛ ردیف اولِ اولین شیت قابل مشاهده، عنوان ستون‌هاست. حداکثر حجم دادهٔ استخراج‌شده: ۵۱۲ کیبی‌بایت.</p>
+              <p v-if="excelLoading" role="status">در حال خواندن فایل اکسل…</p>
+              <p v-if="excelError" role="alert" class="text-rose-300">
+                {{ excelError }} <span v-if="excelTable">جدول قبلی تغییری نکرد.</span>
+              </p>
+              <template v-if="excelTable">
+                <p class="text-sm text-gray-300">شیت «{{ excelTable.sheet }}» — {{ excelTable.rows.length }} ردیف</p>
+                <div class="max-h-72 overflow-auto rounded-lg border border-white/10">
+                  <table class="w-full text-sm">
+                    <thead class="bg-white/10"><tr>
+                      <th v-for="column in excelColumns" :key="column.key" scope="col" class="whitespace-nowrap px-3 py-2 text-right" dir="auto">{{ column.title.trim() || column.header }}</th>
+                    </tr></thead>
+                    <tbody>
+                      <tr v-for="(row, rowIndex) in excelTable.rows.slice(0, 10)" :key="rowIndex" class="border-t border-white/10">
+                        <td v-for="(cell, index) in row" :key="index" class="max-w-64 break-words px-3 py-2" dir="auto">{{ cell ?? '—' }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <label v-for="column in excelColumns" :key="column.key" class="flex items-center gap-3">
+                  <span dir="auto">{{ column.header }}</span>
+                  <input v-model="column.title" class="form-control" :placeholder="column.header" maxlength="150" />
+                </label>
+              </template>
+            </fieldset>
+            <fieldset v-else-if="form.queryId" class="space-y-3">
               <legend>{{ isGrid ? 'عنوان ستون‌های جدول' : 'تنظیمات نمایشی' }}</legend>
               <div v-if="sampleSchema.length" ref="sampleControls" class="space-y-2 rounded-xl border border-white/10 p-3">
                 <h3 class="text-sm font-bold">تاریخ‌های نمونه</h3>
@@ -411,6 +530,16 @@ onMounted(load_data)
                 </label>
               </template>
               </template>
+            </fieldset>
+            <fieldset v-if="isGrid" class="space-y-3 rounded-xl border border-white/10 p-3">
+              <legend>جمع به تفکیک ستون</legend>
+              <p class="text-xs text-gray-400">جمع فقط برای ستون‌های انتخاب‌شده با دادهٔ عددی، در جدول و خروجی فایل نمایش داده می‌شود.</p>
+              <label v-for="column in (isExcel ? excelColumns : columnRows)" :key="column.key" class="flex items-center gap-3">
+                <input type="checkbox" class="h-4 w-4 accent-sky-500"
+                  :checked="presentation.columnTotals[column.key] ?? presentation.showTotals"
+                  @change="presentation.columnTotals[column.key] = $event.target.checked" />
+                <span>{{ column.title || column.header || column.key }}</span>
+              </label>
             </fieldset>
             <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
               <label v-for="field in grid_fields" :key="field.key" class="block space-y-2">

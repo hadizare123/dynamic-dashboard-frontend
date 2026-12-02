@@ -9,6 +9,13 @@ const props = defineProps({
 })
 
 const title = computed(() => props.widget.widgetTitle || 'جدول داده‌ها')
+const totalSettings = computed(() => {
+  let settings = props.widget.widgetProps
+  if (typeof settings === 'string') {
+    try { settings = JSON.parse(settings) } catch { settings = {} }
+  }
+  return settings ?? {}
+})
 
 const columns = computed(() => {
   return props.columns.length ? props.columns : Object.keys(props.data[0] ?? {})
@@ -53,7 +60,9 @@ watch(search, () => { page.value = 1 })
 watch(pages, count => { page.value = Math.min(page.value, count) })
 const visibleRows = computed(() => sorted.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 const numeric = computed(() => columns.value.filter(key => props.data.some(row => Number.isFinite(row[key])) && props.data.every(row => row[key] == null || Number.isFinite(row[key]))))
-const totals = computed(() => Object.fromEntries(numeric.value.map(key => [key, filtered.value.reduce((sum, row) => sum + (row[key] ?? 0), 0)])))
+const totalColumns = computed(() => numeric.value.filter(key =>
+  totalSettings.value.columnTotals?.[key] ?? (totalSettings.value.showTotals !== false)))
+const totals = computed(() => Object.fromEntries(totalColumns.value.map(key => [key, filtered.value.reduce((sum, row) => sum + (row[key] ?? 0), 0)])))
 function sortBy(key) {
   direction.value = sortKey.value === key ? -direction.value : 1
   sortKey.value = key
@@ -62,7 +71,7 @@ function sortBy(key) {
 function download(format) {
   const keys = columns.value
   const rows = [keys.map(formatHeader), ...sorted.value.map(row => keys.map(key => row[key]))]
-  if (numeric.value.length) rows.push(keys.map((key, index) => totals.value[key] ?? (index === 0 ? 'جمع' : '')))
+  if (totalColumns.value.length) rows.push(keys.map((key, index) => totals.value[key] ?? (index === 0 ? 'جمع' : '')))
   const link = document.createElement('a')
   link.href = URL.createObjectURL(gridFile(rows, format))
   link.download = title.value + '.' + format
@@ -112,7 +121,7 @@ function download(format) {
             </td>
           </tr>
         </tbody>
-        <tfoot v-if="numeric.length" class="shrink-0 overflow-hidden custom-scrollbar bg-[#34303d]">
+        <tfoot v-if="totalColumns.length" class="shrink-0 overflow-hidden custom-scrollbar bg-[#34303d]">
           <tr><td v-for="(col, index) in columns" :key="col" class="px-3 py-1 font-bold">
             <span v-if="index === 0">جمع </span>{{ Object.hasOwn(totals, col) ? formatCell(totals[col]) : '' }}
           </td></tr>

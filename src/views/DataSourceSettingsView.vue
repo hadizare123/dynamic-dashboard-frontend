@@ -3,8 +3,16 @@ import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { apiFetch } from '../api/authApi'
 
 const endpoint = '/api/admin/dashboard/queries/sources'
-const emptyForm = () => ({ display_name: '', source_key: '', db_type: 'postgresql', host: '', port: 5432, database: '', username: '', password: '', is_active: true })
+const emptyForm = () => ({ source_kind: 'DATABASE', display_name: '', source_key: '', db_type: 'postgresql', oracle_mode: 'service', host: '', port: 5432, database: '', username: '', password: '', is_active: true })
 const form = reactive(emptyForm())
+const emptyService = () => ({ url: '', method: 'GET', auth_type: 'none', auth_username: '', auth_header: 'X-API-Key', data_path: 'data', columns_path: 'columns', timeout: 15, body: null })
+const service = reactive(emptyService())
+const credential = ref('')
+const hasCredential = ref(false)
+const serviceHeaders = ref([])
+const bodyText = ref('{}')
+const testing = ref(false)
+const isService = computed(() => form.source_kind === 'HTTP_SERVICE')
 const sources = ref([])
 const formOpen = ref(true)
 const formPanel = ref(null)
@@ -12,7 +20,7 @@ const loading = ref(false)
 const saving = ref(false)
 const opening = ref(false)
 const deleting = ref(false)
-const busy = computed(() => loading.value || saving.value || opening.value || deleting.value)
+const busy = computed(() => loading.value || saving.value || opening.value || deleting.value || testing.value)
 const editingSource = ref(null)
 const pendingDelete = ref(null)
 const deleteDialog = ref(null)
@@ -20,13 +28,16 @@ const listError = ref('')
 const deleteError = ref('')
 const error = ref('')
 const message = ref('')
-const fields = [
-  { key: 'display_name', label: 'نام نمایشی', max: 100, hint: 'مثلاً گزارش فروش' },
-  { key: 'source_key', label: 'کلید یکتا', max: 50, hint: 'sales_reporting', ltr: true, pattern: '[A-Za-z][A-Za-z0-9_]*' },
+const commonFields = [
+  { key: 'display_name', label: 'نام نمایشی', max: 100, hint: 'مثلاً سرویس فروش' },
+  { key: 'source_key', label: 'کلید یکتا', max: 50, hint: 'sales_reporting', ltr: true, pattern: '[A-Za-z][A-Za-z0-9_]*' }
+]
+const databaseFields = [
   { key: 'host', label: 'میزبان', max: 253, hint: 'db.example.com', ltr: true },
   { key: 'database', label: 'نام پایگاه داده', max: 63, hint: 'reporting', ltr: true },
   { key: 'username', label: 'نام کاربری', max: 100, hint: 'report_reader', ltr: true }
 ]
+const fields = computed(() => isService.value ? commonFields : [...commonFields, ...databaseFields])
 const primaryButton = 'rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300/60 disabled:cursor-not-allowed disabled:opacity-50'
 const editButton = 'rounded-lg border border-sky-400/30 bg-sky-500/10 px-4 py-2 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20 disabled:opacity-50'
 const deleteButton = 'rounded-lg border border-rose-400/30 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50'
@@ -35,6 +46,11 @@ const cancelButton = 'rounded-xl border border-white/15 bg-white/[0.04] px-6 py-
 function resetForm() {
   editingSource.value = null
   Object.assign(form, emptyForm())
+  Object.assign(service, emptyService())
+  credential.value = ''
+  hasCredential.value = false
+  serviceHeaders.value = []
+  bodyText.value = '{}'
   error.value = ''
 }
 
@@ -86,10 +102,20 @@ async function startEdit(source) {
       return
     }
     const details = await response.json()
-    if (details?.source_id !== source.source_id || typeof details.is_active !== 'boolean' ||
-        !fields.every(({ key }) => typeof details[key] === 'string') || !Number.isInteger(details.port)) throw new Error()
-    const allowed = Object.fromEntries(fields.map(({ key }) => [key, details[key]]))
-    Object.assign(form, emptyForm(), allowed, { db_type: details.db_type, port: details.port, is_active: details.is_active })
+    if (details?.source_id !== source.source_id || typeof details.is_active !== 'boolean') throw new Error()
+    const kind = details.source_kind ?? 'DATABASE'
+    if (kind !== 'DATABASE' && kind !== 'HTTP_SERVICE') throw new Error()
+    const visibleFields = kind === 'HTTP_SERVICE' ? commonFields : [...commonFields, ...databaseFields]
+    if (!visibleFields.every(({ key }) => typeof details[key] === 'string')) throw new Error()
+    if (kind === 'DATABASE' && (!Number.isInteger(details.port) || typeof details.db_type !== 'string')) throw new Error()
+    const allowed = Object.fromEntries(visibleFields.map(({ key }) => [key, details[key]]))
+    const dbDetails = kind === 'DATABASE' ? { db_type: details.db_type.toLowerCase(), port: details.port, oracle_mode: details.oracle_mode ?? 'service' } : {}
+    Object.assign(form, emptyForm(), allowed, dbDetails, { source_kind: kind, is_active: details.is_active })
+    Object.assign(service, emptyService(), details.service_config ?? {})
+    credential.value = ''
+    hasCredential.value = details.has_credential === true
+    serviceHeaders.value = (details.header_names ?? []).map(name => ({ name, value: '', stored: true }))
+    bodyText.value = JSON.stringify(service.body ?? {}, null, 2)
     editingSource.value = source
   } catch {
     error.value = 'جزئیات منبع برای ویرایش دریافت نشد.'
@@ -106,12 +132,29 @@ async function saveSource() {
   message.value = ''
   const source = editingSource.value
   const action = source ? 'ویرایش' : 'ثبت'
-  if (!fields.every(({ key }) => form[key]) || !/^[A-Za-z][A-Za-z0-9_]*$/.test(form.source_key) ||
-      (!source && !form.password) || !Number.isInteger(form.port) || form.port < 1 || form.port > 65535) {
-    error.value = 'فیلدهای ضروری، کلید منبع و شمارهٔ پورت را بررسی کنید.'
+  if (!fields.value.every(({ key }) => form[key]) || !/^[A-Za-z][A-Za-z0-9_]*$/.test(form.source_key) ||
+      (!isService.value && ((!source && !form.password) || !Number.isInteger(form.port) || form.port < 1 || form.port > 65535))) {
+    error.value = 'فیلدهای ضروری و کلید منبع را بررسی کنید.'
     return
   }
-  const payload = { ...form }
+  let payload
+  if (isService.value) {
+    let body = null
+    try {
+      if (service.method === 'POST') {
+        body = JSON.parse(bodyText.value)
+        if (!body || Array.isArray(body) || typeof body !== 'object') throw new Error()
+      }
+    } catch { error.value = 'بدنهٔ درخواست باید یک شیء JSON معتبر باشد.'; return }
+    const names = serviceHeaders.value.map(header => header.name.trim().toLowerCase())
+    if (names.some(name => !name) || new Set(names).size !== names.length) {
+      error.value = 'نام هدرها باید غیرخالی و یکتا باشد.'; return
+    }
+    payload = { source_kind: 'HTTP_SERVICE', service_key: 'http', display_name: form.display_name,
+      source_key: form.source_key, is_active: form.is_active, service_config: { ...service, body },
+      headers: Object.fromEntries(serviceHeaders.value.map(header => [header.name.trim(), header.stored && !header.value ? null : header.value])),
+      ...(credential.value ? { credential: credential.value } : {}) }
+  } else payload = { ...form }
   if (source && !payload.password) delete payload.password
   saving.value = true
   try {
@@ -121,7 +164,8 @@ async function saveSource() {
       body: JSON.stringify(payload)
     })
     if (!response.ok) {
-      error.value = requestError(response.status, action)
+      const details = await response.json().catch(() => ({}))
+      error.value = typeof details.detail === 'string' ? details.detail : requestError(response.status, action)
       return
     }
     const result = await response.json()
@@ -177,6 +221,20 @@ async function confirmDelete() {
 }
 
 onMounted(loadSources)
+
+async function testService(source) {
+  if (busy.value) return
+  testing.value = true
+  error.value = ''
+  message.value = ''
+  try {
+    const response = await apiFetch(`${endpoint}/${source.source_id}/test`, { method: 'POST' })
+    const result = await response.json()
+    if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'آزمایش سرویس ناموفق بود.')
+    message.value = result.kind === 'DATABASE' ? `اتصال ${source.display_name} موفق بود.` : `اتصال ${source.display_name} موفق بود: ${result.row_count} ردیف و ${result.columns.length} ستون.`
+  } catch (exception) { error.value = exception.message; formOpen.value = true }
+  finally { testing.value = false }
+}
 </script>
 
 <template>
@@ -201,26 +259,62 @@ onMounted(loadSources)
             <p v-if="opening" role="status" class="text-sm text-gray-300">در حال دریافت جزئیات منبع…</p>
             <fieldset :disabled="busy" class="grid min-w-0 gap-4 sm:grid-cols-2">
               <label class="block space-y-2">
+                <span class="block text-sm font-semibold text-gray-100">نوع اتصال</span>
+                <select v-model="form.source_kind" :disabled="!!editingSource" class="form-control" @change="form.password = ''">
+                  <option value="DATABASE">اتصال مستقیم به دیتابیس</option>
+                  <option value="HTTP_SERVICE">سرویس HTTP / API</option>
+                </select>
+              </label>
+              <label v-if="!isService" class="block space-y-2">
                 <span class="block text-sm font-semibold text-gray-100">نوع پایگاه داده</span>
-                <select v-model="form.db_type" class="form-control" dir="ltr">
+                <select v-model="form.db_type" :disabled="!!editingSource" class="form-control" dir="ltr" @change="form.port = {postgresql:5432,mssql:1433,oracle:1521}[form.db_type]">
                   <option value="postgresql">PostgreSQL</option>
-                  <option v-if="form.db_type && form.db_type !== 'postgresql'" :value="form.db_type">{{ form.db_type }}</option>
+                  <option value="mssql">SQL Server</option>
+                  <option value="oracle">Oracle</option>
                 </select>
               </label>
               <label v-for="field in fields" :key="field.key" class="block space-y-2">
-                <span class="block text-sm font-semibold text-gray-100">{{ field.label }} <span class="text-rose-400">*</span></span>
+                <span class="block text-sm font-semibold text-gray-100">{{ field.key === 'database' && form.db_type === 'oracle' ? (form.oracle_mode === 'sid' ? 'SID' : 'Service Name') : field.label }} <span class="text-rose-400">*</span></span>
                 <input v-model.trim="form[field.key]" type="text" required :maxlength="field.max" :pattern="field.pattern" :dir="field.ltr ? 'ltr' : 'rtl'"
                   :placeholder="field.hint" :spellcheck="!field.ltr" autocomplete="off" class="form-control" />
               </label>
-              <label class="block space-y-2">
+              <label v-if="!isService && form.db_type === 'oracle'">نوع شناسه Oracle<select v-model="form.oracle_mode" class="form-control"><option value="service">Service Name</option><option value="sid">SID</option></select></label>
+              <label v-if="!isService" class="block space-y-2">
                 <span class="block text-sm font-semibold text-gray-100">پورت <span class="text-rose-400">*</span></span>
                 <input v-model.number="form.port" type="number" dir="ltr" required min="1" max="65535" step="1" class="form-control" />
               </label>
-              <label class="block space-y-2">
+              <label v-if="!isService" class="block space-y-2">
                 <span class="block text-sm font-semibold text-gray-100">رمز عبور <span v-if="!editingSource" class="text-rose-400">*</span></span>
                 <input v-model="form.password" type="password" dir="ltr" :required="!editingSource" maxlength="255" autocomplete="new-password" class="form-control"
                   :placeholder="editingSource ? 'برای حفظ رمز فعلی خالی بگذارید' : ''" />
               </label>
+              <template v-if="isService">
+                <label class="space-y-2 sm:col-span-2">آدرس کامل سرویس *
+                  <input v-model.trim="service.url" type="url" required class="form-control" dir="ltr" placeholder="http://127.0.0.1:8011/v1/sales" />
+                </label>
+                <label>روش درخواست<select v-model="service.method" class="form-control"><option>GET</option><option>POST</option></select></label>
+                <label>مهلت پاسخ (ثانیه)<input v-model.number="service.timeout" type="number" min="1" max="60" required class="form-control" /></label>
+                <label>احراز هویت<select v-model="service.auth_type" class="form-control">
+                  <option value="none">بدون احراز هویت</option><option value="bearer">Bearer Token</option><option value="basic">نام کاربری و رمز (Basic)</option><option value="api_key">کلید API در هدر</option>
+                </select></label>
+                <label v-if="service.auth_type === 'basic'">نام کاربری<input v-model="service.auth_username" required class="form-control" dir="ltr" autocomplete="off" /></label>
+                <label v-if="service.auth_type === 'api_key'">نام هدر کلید<input v-model="service.auth_header" required class="form-control" dir="ltr" /></label>
+                <label v-if="service.auth_type !== 'none'">{{ service.auth_type === 'basic' ? 'رمز عبور' : 'توکن / کلید' }}
+                  <input v-model="credential" type="password" :required="!hasCredential" class="form-control" dir="ltr" autocomplete="new-password" :placeholder="hasCredential ? 'برای حفظ مقدار قبلی خالی بگذارید' : ''" />
+                </label>
+                <label>مسیر ردیف‌ها در پاسخ<input v-model.trim="service.data_path" class="form-control" dir="ltr" placeholder="data یا result.items" /><small class="text-gray-400">اگر پاسخ مستقیماً آرایه است، خالی بگذارید.</small></label>
+                <label>مسیر نام ستون‌ها<input v-model.trim="service.columns_path" class="form-control" dir="ltr" placeholder="columns" /><small class="text-gray-400">خالی: تشخیص خودکار از رکوردها</small></label>
+                <div class="space-y-2 sm:col-span-2">
+                  <span>هدرهای اضافی</span>
+                  <div v-for="(header, index) in serviceHeaders" :key="index" class="flex gap-2">
+                    <input v-model="header.name" class="form-control" dir="ltr" placeholder="نام هدر" :readonly="header.stored" />
+                    <input v-model="header.value" type="password" class="form-control" dir="ltr" :placeholder="header.stored ? 'خالی = حفظ مقدار قبلی' : 'مقدار'" autocomplete="new-password" />
+                    <button type="button" @click="serviceHeaders.splice(index, 1)" aria-label="حذف هدر">حذف</button>
+                  </div>
+                  <button type="button" :class="editButton" @click="serviceHeaders.push({name: '', value: '', stored: false})">افزودن هدر</button>
+                </div>
+                <label v-if="service.method === 'POST'" class="sm:col-span-2">بدنهٔ درخواست (JSON)<textarea v-model="bodyText" class="form-control font-mono" dir="ltr" rows="5" /></label>
+              </template>
               <label class="flex w-fit cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-medium text-gray-100 transition hover:bg-white/[0.07] sm:col-span-2">
                 <input v-model="form.is_active" type="checkbox" class="h-4 w-4 accent-emerald-500" /> فعال باشد
               </label>
@@ -245,9 +339,10 @@ onMounted(loadSources)
           <li v-for="source in sources" :key="source.source_id" class="flex flex-wrap items-center justify-between gap-3 py-4">
             <div>
               <p class="font-semibold text-gray-100">{{ source.display_name }}</p>
-              <p class="mt-1 text-sm text-gray-400">#{{ source.source_id }} · <bdi>{{ source.source_key }}</bdi> · <bdi>{{ source.db_type ?? '—' }}</bdi> · {{ source.is_active ? 'فعال' : 'غیرفعال' }}</p>
+              <p class="mt-1 text-sm text-gray-400">#{{ source.source_id }} · <bdi>{{ source.source_key }}</bdi> · <bdi>{{ source.source_kind === 'HTTP_SERVICE' ? 'سرویس HTTP' : (source.db_type ?? '—') }}</bdi> · {{ source.is_active ? 'فعال' : 'غیرفعال' }}</p>
             </div>
             <div class="flex items-center gap-2">
+              <button type="button" :disabled="busy" :class="editButton" @click="testService(source)">آزمایش اتصال</button>
               <button type="button" :disabled="busy" :class="editButton" @click="startEdit(source)">ویرایش</button>
               <button type="button" :disabled="busy" :class="deleteButton" :aria-label="`حذف منبع داده ${source.display_name}`" @click="openDelete(source)">حذف</button>
             </div>

@@ -17,17 +17,21 @@ const is_form_open = ref(true)
 const editing_id = ref(null)
 const is_editing = computed(() => editing_id.value !== null)
 
+const sales_report_key = 'service_response'
 const empty_form = () => ({
   source_id: null,
   category_id: null,
   report_title: '',
   description: '',
   sql_text: '',
+  service_report: sales_report_key,
   is_active: true,
   parameter_schema: []
 })
 
 const form = reactive(empty_form())
+const selected_source = computed(() => sources.value.find(source => source.source_id === form.source_id))
+const is_service = computed(() => selected_source.value?.source_kind === 'HTTP_SERVICE')
 let next_parameter_key = 0
 
 function parameter_row({ name = '', label = '', required = false } = {}) {
@@ -89,9 +93,10 @@ function start_edit(query) {
   form.category_id = query.category_id ?? null
   form.report_title = query.report_title ?? ''
   form.description = query.description ?? ''
-  form.sql_text = query.sql_text ?? ''
+  form.sql_text = is_service.value ? '' : (query.sql_text ?? '')
+  form.service_report = is_service.value ? (query.sql_text ?? '') : sales_report_key
   form.is_active = query.is_active ?? true
-  form.parameter_schema = (query.parameter_schema ?? []).map(parameter_row)
+  form.parameter_schema = is_service.value ? [] : (query.parameter_schema ?? []).map(parameter_row)
 
   error.value = ''
   message.value = ''
@@ -169,16 +174,16 @@ async function save_query() {
     error.value = 'لطفاً عنوان گزارش را وارد کنید.'
     return
   }
-  if (!form.source_id) {
-    error.value = 'لطفاً منبع داده را انتخاب کنید.'
+  if (!selected_source.value) {
+    error.value = 'لطفاً منبع دادهٔ فعال را انتخاب کنید.'
     return
   }
-  if (!form.sql_text || !form.sql_text.trim()) {
+  if (!is_service.value && !form.sql_text.trim()) {
     error.value = 'لطفاً متن SQL را وارد کنید.'
     return
   }
 
-  const parameter_schema = form.parameter_schema.map(({ name, label, required }) => ({
+  const parameter_schema = is_service.value ? [] : form.parameter_schema.map(({ name, label, required }) => ({
     name: name.trim(), label: label.trim(), type: 'date', required
   }))
   const names = new Set()
@@ -217,7 +222,7 @@ async function save_query() {
         category_id: form.category_id,
         report_title: form.report_title,
         description: form.description,
-        sql_text: form.sql_text,
+        sql_text: is_service.value ? form.service_report : form.sql_text,
         is_active: form.is_active,
         parameter_schema
       })
@@ -342,7 +347,17 @@ onMounted(load_data)
               />
             </label>
 
-            <label class="block space-y-2">
+            <label v-if="is_service" class="block space-y-2">
+              <span class="block text-sm font-semibold text-gray-100">
+                گزارش سرویس <span class="text-rose-400">*</span>
+              </span>
+              <select v-model="form.service_report" class="form-control" :disabled="saving || deleting">
+                <option :value="form.service_report">داده‌های سرویس انتخاب‌شده</option>
+              </select>
+              <span class="block text-xs text-gray-400">آدرس، احراز هویت و ساختار پاسخ از تنظیمات منبع داده خوانده می‌شود.</span>
+            </label>
+
+            <label v-else class="block space-y-2">
               <span class="block text-sm font-semibold text-gray-100">
                 متن SQL <span class="text-rose-400">*</span>
               </span>
@@ -355,7 +370,7 @@ onMounted(load_data)
               />
             </label>
 
-            <fieldset :disabled="saving || deleting" class="space-y-3 rounded-xl border border-white/15 p-4">
+            <fieldset v-if="!is_service" :disabled="saving || deleting" class="space-y-3 rounded-xl border border-white/15 p-4">
               <legend class="px-2 text-sm font-semibold text-gray-100">پارامترهای تاریخ</legend>
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <p class="text-sm leading-6 text-gray-400">
