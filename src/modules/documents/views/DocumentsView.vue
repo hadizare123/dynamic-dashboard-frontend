@@ -8,7 +8,6 @@ const { personnelSearch, treePage, treePages, total, expand, openFile, nodes, se
     <div class="mx-auto max-w-6xl">
       <header class="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
         <h1 class="text-xl font-bold">سامانه بایگانی اسناد</h1>
-        <router-link to="/systems" class="rounded-xl border border-white/15 px-4 py-2 text-sm text-violet-200 hover:bg-white/5">بازگشت به انتخاب سامانه</router-link>
       </header>
       <p v-if="demo" class="my-4 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">بایگانی آزمایشی — همهٔ شناسه‌ها، نام‌ها و مدارک ساختگی‌اند.</p>
       <div class="my-5 flex flex-wrap gap-3">

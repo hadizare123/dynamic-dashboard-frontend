@@ -100,7 +100,8 @@
                 <label class="block text-xs font-medium text-slate-300">
                   نوع چینش <span class="text-rose-400">*</span>
                 </label>
-                <select v-model="form.layout_type" required class="form-control cursor-pointer">
+                <select v-model="form.layout_type" :disabled="form.layout_type === 'ADVANCED'" required class="form-control cursor-pointer">
+                  <option v-if="form.layout_type === 'ADVANCED'" value="ADVANCED">طراحی پیشرفته</option>
                   <option value="GRID">شبکه‌ای (GRID)</option>
                   <option value="TABS">تب‌بندی (TABS)</option>
                   <option value="ACCORDION">آکاردئونی (ACCORDION)</option>
