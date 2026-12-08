@@ -1,6 +1,11 @@
 <script setup>
 import { apiFetch as fetch } from '../api/authApi'
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+
+const route = useRoute()
+const router = useRouter()
+const onCanvasPage = computed(() => route.name === 'dashboard-query-canvas')
 
 const sources = ref([])
 const queries = ref([])
@@ -32,7 +37,13 @@ const empty_form = () => ({
 const form = reactive(empty_form())
 const selected_source = computed(() => sources.value.find(source => source.source_id === form.source_id))
 const is_service = computed(() => selected_source.value?.source_kind === 'HTTP_SERVICE')
+const is_database = computed(() => selected_source.value?.source_kind === 'DATABASE')
 let next_parameter_key = 0
+
+function open_builder() {
+  if (!is_database.value || saving.value || deleting.value) return
+  return router.push({ name: 'dashboard-query-canvas', params: { sourceId: form.source_id } })
+}
 
 function parameter_row({ name = '', label = '', required = false } = {}) {
   return { key: ++next_parameter_key, name, label, required }
@@ -179,7 +190,7 @@ async function save_query() {
     return
   }
   if (!is_service.value && !form.sql_text.trim()) {
-    error.value = 'لطفاً متن SQL را وارد کنید.'
+    error.value = 'لطفاً متن SQL را وارد کنید؛ بوم اتصال در این نسخه SQL تولید نمی‌کند.'
     return
   }
 
@@ -246,7 +257,8 @@ onMounted(load_data)
 </script>
 
 <template>
-  <main dir="rtl" class="min-h-screen bg-[#17151C] px-4 py-8 text-gray-100">
+  <RouterView v-if="onCanvasPage" />
+  <main v-else dir="rtl" class="min-h-screen bg-[#17151C] px-4 py-8 text-gray-100">
     <div class="mx-auto max-w-5xl space-y-6">
       <header>
         <h1 class="text-2xl font-black tracking-tight text-white">
@@ -325,7 +337,7 @@ onMounted(load_data)
               <span class="block text-sm font-semibold text-gray-100">
                 منبع داده <span class="text-rose-400">*</span>
               </span>
-              <select v-model="form.source_id" class="form-control">
+              <select v-model="form.source_id" class="form-control" :disabled="saving || deleting">
                 <option :value="null" disabled>انتخاب منبع داده...</option>
                 <option
                   v-for="source in sources"
@@ -357,18 +369,34 @@ onMounted(load_data)
               <span class="block text-xs text-gray-400">آدرس، احراز هویت و ساختار پاسخ از تنظیمات منبع داده خوانده می‌شود.</span>
             </label>
 
-            <label v-else class="block space-y-2">
-              <span class="block text-sm font-semibold text-gray-100">
-                متن SQL <span class="text-rose-400">*</span>
-              </span>
-              <textarea
-                v-model="form.sql_text"
-                rows="8"
-                dir="ltr"
-                placeholder="SELECT ..."
-                class="form-control resize-y text-left font-mono"
-              />
-            </label>
+            <template v-else>
+              <div v-if="is_database" class="space-y-2">
+                <button
+                  type="button"
+                  :disabled="saving || deleting"
+                  class="rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-4 py-2 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:opacity-50"
+                  @click="open_builder"
+                >بوم اتصال جدول‌ها</button>
+                <p class="text-xs text-gray-400">بوم در صفحه‌ای جدا در همین تب باز می‌شود؛ پیش‌نویس فرم هنگام بازگشت حفظ می‌شود.</p>
+              </div>
+              <p v-else-if="!selected_source" class="text-sm text-gray-400">
+                برای دیدن بوم اتصال جدول‌ها، ابتدا یک منبع دیتابیسی انتخاب کنید.
+              </p>
+
+              <label class="block space-y-2">
+                <span class="block text-sm font-semibold text-gray-100">
+                  متن SQL برای ثبت <span class="text-rose-400">*</span>
+                </span>
+                <textarea
+                  v-model="form.sql_text"
+                  :disabled="saving || deleting"
+                  rows="8"
+                  dir="ltr"
+                  placeholder="SELECT ..."
+                  class="form-control resize-y text-left font-mono"
+                />
+              </label>
+            </template>
 
             <fieldset v-if="!is_service" :disabled="saving || deleting" class="space-y-3 rounded-xl border border-white/15 p-4">
               <legend class="px-2 text-sm font-semibold text-gray-100">پارامترهای تاریخ</legend>

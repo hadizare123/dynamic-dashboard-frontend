@@ -28,10 +28,7 @@ async function signOut() {
       </header>
       <p v-if="error" role="alert" class="mt-4 text-rose-300">{{ error }}</p>
       <section class="py-16 sm:py-24">
-        <p class="mb-3 text-sm text-indigo-300">فضای کاری شما</p>
-        <h1 class="text-3xl font-black sm:text-4xl">به کدام سامانه می‌روید؟</h1>
-        <p class="mt-4 leading-7 text-slate-400">برای شروع، سامانهٔ موردنظر را انتخاب کنید.</p>
-        <div class="mt-10 grid gap-6 md:grid-cols-2">
+             <div class="mt-10 grid gap-6 md:grid-cols-2">
           <router-link to="/main" class="system-card group rounded-3xl border border-blue-400/20 bg-blue-400/5 p-8 hover:border-blue-400/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400">
             <div class="mb-8 flex items-center justify-between"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-12 w-12 text-blue-300" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 16v-4m5 4V7m5 9v-6"/></svg><span class="rounded-full bg-emerald-500/10 px-3 py-1 text-xs text-emerald-300">فعال</span></div>
             <h2 class="text-2xl font-bold">سامانه داشبورد</h2>

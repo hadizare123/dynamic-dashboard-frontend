@@ -8,7 +8,9 @@ function windowSmall() {
 const links = [
   { path: '/systems', label: 'انتخاب سامانه', icon: '▦' },
   { path: '/documents', label: 'پرونده‌های پرسنل', icon: '▤' },
-  { path: '/documents/settings', label: 'تنظیمات بایگانی', icon: '⚙', admin: true }
+  { path: '/documents/settings', label: 'تنظیمات بایگانی', icon: '⚙', admin: true },
+  { path: '/documents/settings/categories', label: 'تعریف دسته‌بندی', icon: '▱', admin: true },
+  { path: '/documents/convert-pdf', label: 'تبدیل به PDF', icon: '⇄', admin: true }
 ]
 </script>
 <template>

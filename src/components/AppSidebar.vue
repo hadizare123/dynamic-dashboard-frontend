@@ -156,11 +156,7 @@
         isCollapsed ? 'text-center' : 'text-center whitespace-nowrap'
       ]"
     >
-      <button type="button" :disabled="loggingOut" title="خروج از حساب" aria-label="خروج از حساب"
-        class="mb-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2.5 font-semibold text-rose-200 transition hover:bg-rose-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300 disabled:opacity-50" @click="signOut">
-        <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17l-5-5 5-5M5 12h11M14 3h5a2 2 0 012 2v14a2 2 0 01-2 2h-5"/></svg>
-        <span v-if="!isCollapsed">{{ loggingOut ? 'در حال خروج…' : 'خروج از حساب' }}</span>
-      </button>
+   
       <p v-if="logoutError" role="alert" class="text-rose-300">{{ logoutError }}</p>
       
     </div>

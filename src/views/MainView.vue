@@ -29,7 +29,7 @@ onMounted(loadDashboards)
   <main class="flex-1 p-10 overflow-y-auto bg-[#17151C]">
     <div class="max-w-5xl mx-auto text-center">
       <header class="mb-10">
-        <h2 class="text-3xl font-extrabold text-white tracking-tight">خوش آمدید، هادی عزیز 👋</h2>
+      
         <p class="text-gray-400 mt-3 text-sm leading-relaxed max-w-2xl mx-auto">
           برای دسترسی به گزارش‌ها، ویجت‌های تحلیلی و وضعیت زنده‌ی دیتابیس از بخش‌های زیر استفاده کنید.
         </p>

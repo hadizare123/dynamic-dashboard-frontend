@@ -22,8 +22,15 @@ const routes = [
     path: '/dashboard/settings',
     name: 'dashboard-settings',
     component: () => import('../views/DashboardSettingsView.vue'),
-      meta: { requiresAuth: true, requiresAdmin: true }
-    
+    meta: { requiresAuth: true, requiresAdmin: true },
+    children: [
+      {
+        path: '/dashboard/query-canvas/:sourceId(\\d+)',
+        name: 'dashboard-query-canvas',
+        component: () => import('../views/DashboardQueryCanvasView.vue'),
+        meta: { standalone: true }
+      }
+    ]
   },
   {
     path: '/admin/data-sources',

@@ -1,9 +1,11 @@
 <script setup>
 import { ref, watch } from 'vue'
-const props = defineProps({ nodes: Array, selected: String, searching: Boolean })
+import ArchiveCategoryIcon, { categoryIcons } from './ArchiveCategoryIcon.vue'
+const props = defineProps({ nodes: Array, selected: String, searching: Boolean, plainIcons: Boolean })
 const emit = defineEmits(['select', 'expand'])
 function nodeIcon(node) {
   if (node.kind !== 'folder') return 'file'
+  if (props.plainIcons) return 'folder'
   if (!node.path.includes('/')) return 'personnel'
   const topic = node.name.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c_-]+/g, '')
   if (/تحصیل|آموزش/.test(topic)) return 'education'
@@ -33,8 +35,9 @@ watch(() => props.searching, () => expanded.value.clear())
       <div class="flex items-center rounded-lg hover:bg-white/5" :class="selected === node.path ? 'bg-violet-500/20 text-violet-200' : ''">
         <button v-if="node.kind === 'folder'" type="button" :aria-expanded="isOpen(node)" :aria-label="'باز و بسته کردن ' + node.name" class="p-2" @click="toggle(node)">{{ isOpen(node) ? '⌄' : '‹' }}</button>
         <span v-else class="px-2 text-slate-500" aria-hidden="true">·</span>
-        <button type="button" class="min-w-0 flex-1 break-words py-2 text-right text-sm" :aria-expanded="node.kind === 'folder' ? isOpen(node) : undefined" @click="select(node)">
-          <svg v-if="nodeIcon(node) === 'id-card'" aria-hidden="true" class="inline-block h-5 w-6 align-middle" viewBox="0 0 24 18">
+        <button type="button" class="min-w-0 flex-1 break-words py-2 text-right text-sm" :title="!plainIcons ? node.category?.title : undefined" :aria-expanded="node.kind === 'folder' ? isOpen(node) : undefined" @click="select(node)">
+          <ArchiveCategoryIcon v-if="!plainIcons && categoryIcons.has(node.category?.icon_key)" :name="node.category.icon_key" class="inline-block h-5 w-6 align-middle text-sky-300" />
+          <svg v-else-if="nodeIcon(node) === 'id-card'" aria-hidden="true" class="inline-block h-5 w-6 align-middle" viewBox="0 0 24 18">
             <rect x="1" y="1" width="22" height="16" rx="3" fill="#bae6fd" />
             <circle cx="7" cy="7" r="2" fill="#0c4a6e" />
             <path d="M4 13q3-6 6 0ZM13 7h7M13 11h5" fill="#0c4a6e" stroke="#0c4a6e" stroke-width="1.5" stroke-linecap="round" />
@@ -63,7 +66,7 @@ watch(() => props.searching, () => expanded.value.clear())
         </button>
       </div>
       <p v-if="node.loading && isOpen(node)" class="p-2 text-xs text-slate-400">در حال بارگذاری…</p>
-      <ArchiveBranch v-if="node.kind === 'folder' && isOpen(node)" class="mr-3 border-r border-white/10 pr-2" :nodes="node.children" :selected="selected" :searching="searching" @select="$emit('select', $event)" @expand="$emit('expand', $event)" />
+      <ArchiveBranch v-if="node.kind === 'folder' && isOpen(node)" class="mr-3 border-r border-white/10 pr-2" :nodes="node.children" :selected="selected" :searching="searching" :plain-icons="plainIcons" @select="$emit('select', $event)" @expand="$emit('expand', $event)" />
     </li>
   </ul>
 </template>
