@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import QueryBuilder from '../components/dashboard/QueryBuilder.vue'
 
 const route = useRoute()
+const emit = defineEmits(['apply-sql'])
 const sourceId = computed(() => Number(route.params.sourceId))
 const validSource = computed(() => Number.isSafeInteger(sourceId.value) && sourceId.value > 0)
 </script>
@@ -17,7 +18,7 @@ const validSource = computed(() => Number.isSafeInteger(sourceId.value) && sourc
       </RouterLink>
     </header>
     <div class="content">
-      <QueryBuilder v-if="validSource" :key="sourceId" :source-id="sourceId" />
+      <QueryBuilder v-if="validSource" :key="sourceId" :source-id="sourceId" @apply-sql="sql => emit('apply-sql', { sourceId, sql })" />
       <p v-else role="alert">شناسهٔ منبع داده معتبر نیست.</p>
     </div>
   </main>

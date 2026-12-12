@@ -45,6 +45,17 @@ function open_builder() {
   return router.push({ name: 'dashboard-query-canvas', params: { sourceId: form.source_id } })
 }
 
+async function apply_canvas_sql({ sourceId, sql }) {
+  if (!is_database.value || Number(form.source_id) !== sourceId || saving.value || deleting.value) return
+  if (form.sql_text.trim() && form.sql_text !== sql && !window.confirm('متن SQL فعلی فرم با کوئری بوم جایگزین شود؟ گزارش تا زمان ذخیره تغییر نمی‌کند.')) return
+  await router.replace({ name: 'dashboard-settings' })
+  if (route.name !== 'dashboard-settings') return
+  form.sql_text = sql
+  message.value = form.parameter_schema.length
+    ? 'SQL بوم به فرم منتقل شد. قبل از ذخیره، پارامترهای تاریخ قبلی را با SQL جدید تطبیق دهید.'
+    : 'SQL بوم به فرم منتقل شد؛ گزارش هنوز ذخیره نشده است.'
+}
+
 function parameter_row({ name = '', label = '', required = false } = {}) {
   return { key: ++next_parameter_key, name, label, required }
 }
@@ -190,7 +201,7 @@ async function save_query() {
     return
   }
   if (!is_service.value && !form.sql_text.trim()) {
-    error.value = 'لطفاً متن SQL را وارد کنید؛ بوم اتصال در این نسخه SQL تولید نمی‌کند.'
+    error.value = 'متن SQL را وارد کنید یا از پیش‌نمایش بوم کپی کنید.'
     return
   }
 
@@ -257,7 +268,9 @@ onMounted(load_data)
 </script>
 
 <template>
-  <RouterView v-if="onCanvasPage" />
+  <RouterView v-if="onCanvasPage" v-slot="{ Component }">
+    <component :is="Component" @apply-sql="apply_canvas_sql" />
+  </RouterView>
   <main v-else dir="rtl" class="min-h-screen bg-[#17151C] px-4 py-8 text-gray-100">
     <div class="mx-auto max-w-5xl space-y-6">
       <header>

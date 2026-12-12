@@ -190,7 +190,7 @@ async function save_query() {
     return
   }
   if (!is_service.value && !form.sql_text.trim()) {
-    error.value = 'لطفاً متن SQL را وارد کنید؛ بوم اتصال در این نسخه SQL تولید نمی‌کند.'
+    error.value = 'متن SQL را وارد کنید یا از پیش‌نمایش بوم کپی کنید.'
     return
   }
 
