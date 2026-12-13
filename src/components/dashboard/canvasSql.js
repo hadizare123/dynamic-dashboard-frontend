@@ -3,7 +3,7 @@ const table = node => [quote(node.sqlSchema ?? node.schema), quote(node.sqlName 
 const identity = ({ key, name }) => JSON.stringify([key, name])
 export const projectionKey = ({ key, name, aggregate = '' }) => JSON.stringify([key, name, aggregate])
 export const validHavingValue = value => /^-?[0-9]{1,18}(?:\.[0-9]{1,10})?$/.test(value) && !/[\r\n]/.test(value)
-export const canHaveCondition = (aggregate, kind) => ['COUNT', 'COUNT_DISTINCT'].includes(aggregate) || (Boolean(aggregate) && kind === 'number')
+export const canHaveCondition = (aggregate, kind) => ['COUNT', 'COUNT_ALL', 'COUNT_DISTINCT'].includes(aggregate) || (Boolean(aggregate) && kind === 'number')
 
 export function canvasSql(nodes, links, fields = [], groups = [], distinct = false, orderBy = null) {
   if (!nodes.length) return ''
@@ -21,7 +21,7 @@ export function canvasSql(nodes, links, fields = [], groups = [], distinct = fal
     return '-- در کوئری گروهی، هر ستون خروجی باید گروه‌بندی شود یا تابع تجمعی داشته باشد.'
   }
   if (fields.some(field => field.having && !validHavingValue(field.having.value.trim()))) return '-- مقدار HAVING باید یک عدد معتبر باشد؛ مثلاً 100 یا 12.5.'
-  const expr = field => field.aggregate === 'COUNT_DISTINCT' ? `COUNT(DISTINCT ${column(field)})` : field.aggregate ? `${field.aggregate}(${column(field)})` : column(field)
+  const expr = field => field.aggregate === 'COUNT_ALL' ? 'COUNT(*)' : field.aggregate === 'COUNT_DISTINCT' ? `COUNT(DISTINCT ${column(field)})` : field.aggregate ? `${field.aggregate}(${column(field)})` : column(field)
   const selected = new Set(fields.map(projectionKey))
   if (selected.size !== fields.length) return '-- عبارت خروجی تکراری است.'
   const emitted = new Set(), projections = []

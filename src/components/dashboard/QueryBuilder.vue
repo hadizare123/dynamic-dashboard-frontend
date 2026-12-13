@@ -7,6 +7,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { apiFetch } from '../../api/authApi'
 import { canHaveCondition, canvasSql, projectionKey } from './canvasSql'
 import SqlCanvasEditor from './SqlCanvasEditor.vue'
+import CanvasAssistant from './CanvasAssistant.vue'
 
 const emit = defineEmits(['apply-sql'])
 
@@ -48,7 +49,7 @@ const columnRef = ({ key, name }) => ({ key, name })
 const aggregateOptions = kind => kind === 'other' ? [] : ['COUNT', 'COUNT_DISTINCT', ...(kind === 'number' ? ['SUM', 'AVG'] : []), 'MIN', 'MAX']
 const groupedField = field => groups.value.some(group => same(group, field))
 const remainingFunctions = field => aggregateOptions(field.kind).filter(aggregate => !field.functions.some(fn => fn.aggregate === aggregate))
-const aggregateLabel = aggregate => aggregate === 'COUNT_DISTINCT' ? 'COUNT(DISTINCT)' : aggregate
+const aggregateLabel = aggregate => aggregate === 'COUNT_ALL' ? 'COUNT(*)' : aggregate === 'COUNT_DISTINCT' ? 'COUNT(DISTINCT)' : aggregate
 const fieldOptions = computed(() => nodes.value.flatMap(node => node.columns.map(column => ({ key: node.key, name: column.name, kind: column.kind }))))
 const groupOptions = computed(() => {
   const selectedGroups = new Set(groups.value.map(refKey))
@@ -130,6 +131,106 @@ function previewPlan() {
     distinct: distinct.value,
     order_by: orderBy.value,
   }
+}
+const assistantOpen = ref(true), applyingAssistant = ref(false), undoDraft = ref(null)
+const boardVersion = computed(() => JSON.stringify(previewPlan()))
+const schemaRevision = ref(0)
+watch(schema, () => { schemaRevision.value++ }, { flush: 'sync' })
+const assistantVersion = computed(() => `${schemaRevision.value}:${boardVersion.value}`)
+const assistantBusy = computed(() => applyingAssistant.value || nodes.value.some(node => node.loading))
+const canUndoAssistant = computed(() => undoDraft.value?.appliedVersion === boardVersion.value)
+let assistantStage
+function assistantContext() {
+  if (!nodes.value.length) return null
+  const plan = previewPlan()
+  return { ...plan, fields: plan.fields.map(field => ({ ...field, having: field.having ? { ...field.having, value: '' } : null })) }
+}
+
+function draft() {
+  return JSON.parse(JSON.stringify({ nodes: nodes.value, links: links.value, fields: fields.value,
+    groups: groups.value, orderBy: orderBy.value, distinct: distinct.value }))
+}
+function setDraft(state) {
+  endMove()
+  selected.value = null
+  groupChoice.value = orderChoice.value = ''
+  nodes.value = state.nodes
+  links.value = state.links
+  fields.value = state.fields
+  groups.value = state.groups
+  orderBy.value = state.orderBy
+  distinct.value = state.distinct
+}
+function resetAssistantStage() {
+  assistantStage?.abort()
+  assistantStage = null
+  applyingAssistant.value = false
+  undoDraft.value = null
+}
+async function applyAssistant(plan, version) {
+  if (!schema.value || props.disabled || assistantBusy.value || version !== assistantVersion.value ||
+      !plan.nodes.every(node => node.schema_name === schema.value)) throw new Error('بوم تغییر کرده است؛ پیشنهاد تازه بگیرید.')
+  const source = props.sourceId
+  const controller = new AbortController()
+  applyingAssistant.value = true
+  assistantStage = controller
+  try {
+    const data = await Promise.all(plan.nodes.map(async item => {
+      const existing = nodes.value.find(node => node.schema === item.schema_name && node.name === item.relation && node.ready)
+      const meta = existing || await metadata(source, 'columns', controller.signal,
+        { schema_name: item.schema_name, relation: item.relation, include_labels: 'true' })
+      return { item, existing, meta }
+    }))
+    if (controller.signal.aborted || props.disabled || source !== props.sourceId || version !== assistantVersion.value) {
+      throw new Error('بوم تغییر کرده است؛ پیشنهاد تازه بگیرید.')
+    }
+    const before = draft()
+    const mapped = new Map(), positions = data.filter(row => row.existing).map(row => row.existing)
+    const candidateNodes = data.map(({ item, existing, meta }) => {
+      const key = ++nextCard
+      let x = existing?.x, y = existing?.y
+      if (!existing) {
+        const slots = i => [i % 2 ? 38 : (board.value?.clientWidth || 620) - WIDTH - 38, 24 + Math.floor(i / 2) * (HEADER + LIST_MAX + PAD)]
+        for (let i = 0; ; i++) {
+          ;[x, y] = slots(i)
+          if (!positions.some(node => Math.abs(node.x - x) < WIDTH && y < node.y + heightOf(node) && node.y < y + HEADER + LIST_MAX)) break
+        }
+      }
+      const node = { key, alias: `t${key}`, name: item.relation, schema: item.schema_name, label: existing?.label ?? meta.relation_label,
+        x, y, scroll: existing?.scroll ?? 0, columns: meta.columns, sqlSchema: existing?.sqlSchema ?? meta.sql_schema,
+        sqlName: existing?.sqlName ?? meta.sql_relation, foreignKeys: existing?.foreignKeys ?? meta.foreign_keys ?? [],
+        ready: true, loading: false, error: '' }
+      if (!existing) positions.push(node)
+      mapped.set(item.key, node)
+      return node
+    })
+    function endpoint(ref) {
+      const node = mapped.get(ref.key)
+      const col = node?.columns.find(column => column.name === ref.name)
+      if (!col) throw new Error('کاتالوگ تغییر کرده است؛ پیشنهاد تازه بگیرید.')
+      return { key: node.key, name: col.name, kind: col.kind }
+    }
+    const candidateFields = new Map()
+    for (const f of plan.fields) {
+      const ref = endpoint(f), key = refKey(ref)
+      if (!candidateFields.has(key)) candidateFields.set(key, { ...ref, functions: [] })
+      if (f.aggregate) candidateFields.get(key).functions.push({ aggregate: f.aggregate, having: null })
+    }
+    setDraft({ nodes: candidateNodes, links: plan.links.map(link => ({ ...newLink(endpoint(link.a), endpoint(link.b)), keepA: link.keepA, keepB: link.keepB })),
+      fields: [...candidateFields.values()], groups: plan.groups.map(group => columnRef(endpoint(group))),
+      orderBy: (plan.order_by ?? []).map(term => ({ ...columnRef(endpoint(term)), aggregate: term.aggregate, direction: term.direction })), distinct: plan.distinct })
+    undoDraft.value = { before, appliedVersion: boardVersion.value }
+    tell('طرح دستیار روی بوم اعمال شد؛ برای دیدن خروجی، پیش‌نمایش را جداگانه اجرا کنید.')
+  } finally {
+    controller.abort()
+    if (assistantStage === controller) { assistantStage = null; applyingAssistant.value = false }
+  }
+}
+function undoAssistant() {
+  if (props.disabled || assistantBusy.value || !canUndoAssistant.value) return
+  setDraft(undoDraft.value.before)
+  undoDraft.value = null
+  tell('آخرین اعمال دستیار واگرد شد.')
 }
 const panelId = `query-canvas-${++nextPanelId}`
 const panels = ref({ board: true, sql: true, output: true })
@@ -261,6 +362,7 @@ watch(() => props.sourceId, () => {
   search.value = ''
   restoreDialog.value?.close()
   manualSql.value = null
+  resetAssistantStage()
   clearBoard()
 }, { flush: 'sync' })
 const [schemasLoading, schemasError] = useCatalog([() => props.sourceId, refresh], ([id], signal) =>
@@ -293,7 +395,7 @@ const boardWidth = computed(() => nodes.value.reduce((width, node) => Math.max(w
 const actualBoardHeight = () => board.value?.clientHeight || boardHeight.value
 const cardLabel = node => `${node.schema}.${node.name} (${node.alias})`
 const endpointText = end => end && `${nodeIndex.value.get(end.key)?.alias}.${end.name}`
-const sortLabel = term => term.aggregate === 'COUNT_DISTINCT' ? `COUNT(DISTINCT ${endpointText(term)})` : term.aggregate ? `${term.aggregate}(${endpointText(term)})` : endpointText(term)
+const sortLabel = term => term.aggregate === 'COUNT_ALL' ? 'COUNT(*)' : term.aggregate === 'COUNT_DISTINCT' ? `COUNT(DISTINCT ${endpointText(term)})` : term.aggregate ? `${term.aggregate}(${endpointText(term)})` : endpointText(term)
 const same = (a, b) => a?.key === b?.key && a?.name === b?.name
 const endpointsByNode = computed(() => {
   const index = new Map()
@@ -435,7 +537,7 @@ function clearBoard() {
   nodes.value = []
   tell('')
 }
-onBeforeUnmount(clearBoard)
+onBeforeUnmount(() => { resetAssistantStage(); clearBoard() })
 
 function selectColumn(node, column) {
   if (props.disabled || column.kind === 'other') return
@@ -526,8 +628,9 @@ function keyboardMove(event, node) {
   <section class="canvas" dir="rtl" aria-label="بوم طراحی کوئری" @keydown.enter="($event.target.tagName === 'INPUT' && !$event.isComposing) && $event.preventDefault()">
     <div class="intro">
       <p>جدول‌ها و ویوها را روی بوم بچینید؛ کلیدهای خارجی ثبت‌شده خودکار وصل می‌شوند. اتصال دستی ستون‌های هم‌نوع هم ممکن است.</p>
+      <button type="button" :aria-controls="`${panelId}-assistant`" :aria-expanded="assistantOpen" @click="assistantOpen = !assistantOpen">{{ assistantOpen ? 'پنهان‌کردن دستیار' : '✦ بازکردن دستیار' }}</button>
     </div>
-    <div class="layout">
+    <div class="layout" :class="{ 'with-assistant': assistantOpen }">
       <aside class="library" aria-label="جدول‌ها و ویوها">
         <div class="bar"><strong>جدول‌ها و ویوها</strong><button type="button" :disabled="disabled || schemasLoading" @click="refresh++">بازخوانی</button></div>
         <label>اسکیما
@@ -736,6 +839,9 @@ function keyboardMove(event, node) {
           </div>
         </section>
       </div>
+      <CanvasAssistant v-show="assistantOpen" :panel-id="`${panelId}-assistant`" :source-id="sourceId"
+        :schema-name="schema" :version="assistantVersion" :current="assistantContext" :apply-plan="applyAssistant" :populated="!!nodes.length"
+        :manual="editingManually" :busy="assistantBusy" :disabled="disabled" :can-undo="canUndoAssistant" @undo="undoAssistant" />
     </div>
     <dialog ref="restoreDialog" class="restore-dialog" dir="rtl"
       :aria-labelledby="`${panelId}-restore-title`" :aria-describedby="`${panelId}-restore-info`">
@@ -751,7 +857,7 @@ function keyboardMove(event, node) {
 
 <style scoped>
 .canvas { --panel: #201d2a; --line: #473d59; --text: #f5efff; --muted: #c9bddc; --active: #a9f0d8; color: var(--text); color-scheme: dark; container-type: inline-size; min-height: 100%; display: flex; flex-direction: column; }
-.intro { margin-block-end: .35rem; }
+.intro { margin-block-end: .35rem; display: flex; align-items: center; justify-content: space-between; gap: .4rem .75rem; flex-wrap: wrap; }
 .canvas p { font-size: .82rem; color: var(--muted); margin-block: .45rem; }
 .layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(170px, 265px) minmax(0, 1fr); gap: .75rem; align-items: stretch; }
 .library, .workspace { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); min-width: 0; }
@@ -856,8 +962,14 @@ function keyboardMove(event, node) {
 .canvas .join-side small { margin-inline-start: 1px; font-size: .65rem; }
 .canvas .join-side[aria-pressed=true] { background: var(--join-color); color: #191622; font-weight: 700; }
 .footnote { margin-block-start: .65rem !important; }
+.layout.with-assistant { grid-template-columns: minmax(150px, 19%) minmax(0, 1fr) minmax(200px, 24%); }
+@container (max-width: 900px) {
+  .layout.with-assistant { grid-template-columns: minmax(170px, 26%) minmax(0, 1fr); grid-template-rows: minmax(360px, 1fr) auto; overflow: auto; }
+  .layout.with-assistant > .assistant { grid-column: 1 / -1; }
+}
 @container (max-width: 690px) {
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(230px, 1fr); }
+  .layout.with-assistant { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(360px, 1fr) auto; }
   .library { max-height: 32dvh; }
   .relations { max-height: 135px; }
 }
