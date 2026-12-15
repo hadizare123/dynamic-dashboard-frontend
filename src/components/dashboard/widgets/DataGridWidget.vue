@@ -81,7 +81,7 @@ function download(format) {
 </script>
 
 <template>
-  <div class="bg-[#292531] border border-gray-800 rounded-2xl p-5 shadow-xl h-full flex flex-col overflow-hidden" dir="rtl">
+  <div class="data-grid-card bg-[#292531] border border-gray-800 rounded-2xl p-5 shadow-xl h-full flex flex-col overflow-hidden" dir="rtl">
     <!-- هدر ویجت با یک خط جداکننده و پدیده فاصله مناسب -->
     <div class="flex flex-wrap gap-2 items-center pb-2 border-b border-gray-800/80 shrink-0">
       <h3 class="text-base font-bold text-white">{{ title }}</h3>

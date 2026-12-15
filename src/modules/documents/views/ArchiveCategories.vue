@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { apiFetch } from '../../../api/authApi'
+import AccessDeleteDialog from '../../../components/AccessDeleteDialog.vue'
 import ArchiveCategoryIcon, { categoryIconGroups, categoryIcons } from '../components/ArchiveCategoryIcon.vue'
 
 const endpoint = '/api/documents/categories'
@@ -47,7 +48,7 @@ function selectIcon(id) {
 const loading = ref(false), saving = ref(false), deleting = ref(false)
 const busy = computed(() => loading.value || saving.value || deleting.value)
 const error = ref(''), message = ref(''), deleteError = ref('')
-const pending = ref(null), dialog = ref(null)
+const pending = ref(null)
 
 async function request(path = '', method = 'GET', body) {
   const response = await apiFetch(endpoint + path, {
@@ -146,11 +147,12 @@ function openDelete() {
   if (busy.value || !row) return
   pending.value = row
   deleteError.value = ''
-  dialog.value?.showModal()
 }
 
 function closeDelete() {
-  if (!deleting.value) dialog.value?.close()
+  if (deleting.value) return
+  pending.value = null
+  deleteError.value = ''
 }
 
 async function confirmDelete() {
@@ -165,7 +167,7 @@ async function confirmDelete() {
     if (editing.value === id) resetForm()
     error.value = ''
     message.value = 'دسته‌بندی حذف شد.'
-    dialog.value?.close()
+    pending.value = null
   } catch (e) { deleteError.value = e.message || 'حذف دسته‌بندی ممکن نشد.' }
   finally { deleting.value = false }
 }
@@ -289,24 +291,16 @@ onMounted(load)
       </section>
     </div>
 
-    <dialog ref="dialog" dir="rtl" aria-labelledby="category-delete-heading" :aria-busy="deleting" class="delete-dialog rounded-3xl border border-white/10 bg-[#211e28] p-6 text-slate-100" @cancel.prevent="closeDelete" @click.self="closeDelete">
-      <div>
-        <h2 id="category-delete-heading" class="text-xl font-bold">حذف دسته‌بندی</h2>
-        <p class="mt-3 text-sm leading-7 text-slate-300">آیا از حذف این دسته‌بندی مطمئن هستید؟ حذف قابل بازگشت نیست.</p>
-        <p class="mt-4 break-words rounded-xl border border-white/10 bg-white/5 p-3"><bdi>{{ pending?.title }}</bdi> · <bdi>{{ pending?.code }}</bdi></p>
-        <p v-if="deleteError" role="alert" class="mt-4 text-sm text-rose-300">{{ deleteError }}</p>
-        <div class="mt-6 flex gap-3 border-t border-white/10 pt-4">
-          <button type="button" autofocus :disabled="deleting" class="flex-1 rounded-xl border border-white/15 px-4 py-3 text-sm hover:bg-white/10 disabled:opacity-50" @click="closeDelete">انصراف</button>
-          <button type="button" :disabled="deleting" class="flex-1 rounded-xl bg-rose-600 px-4 py-3 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-50" @click="confirmDelete">{{ deleting ? 'در حال حذف…' : 'حذف دسته‌بندی' }}</button>
-        </div>
-      </div>
-    </dialog>
+    <AccessDeleteDialog v-if="pending" title="حذف دسته‌بندی"
+      description="آیا از حذف این دسته‌بندی مطمئن هستید؟ حذف قابل بازگشت نیست."
+      :item="pending.title" confirm-label="حذف دسته‌بندی" busy-label="در حال حذف…"
+      :busy="deleting" :error="deleteError" @cancel="closeDelete" @confirm="confirmDelete">
+      <template #detail><bdi dir="ltr">{{ pending.code }}</bdi></template>
+    </AccessDeleteDialog>
   </main>
 </template>
 
 <style scoped>
 .form-control { display: block; width: 100%; min-height: 48px; border: 1px solid rgba(209, 213, 219, .28); border-radius: .8rem; background: #302c38; padding: .8rem 1rem; color: #f9fafb; }
 .form-control:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
-.delete-dialog { width: min(28rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; }
-.delete-dialog::backdrop { background: rgba(9, 8, 13, .75); backdrop-filter: blur(6px); }
 </style>

@@ -132,7 +132,6 @@
               ساخت ویجت
             </router-link>
 
-            <router-link v-if="isAdmin" to="/admin/users" class="block p-2 text-sm text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg">مدیریت کاربران</router-link>
             <router-link to="/admin/dashboard-create" class="block p-2 text-sm text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg">
              ساخت داشبورد
              </router-link>
@@ -219,7 +218,7 @@ watch(() => dashboardsOpen.value && !isCollapsed.value, visible => {
 }, { immediate: true })
 
 const isActive = (path) => route.path === path
-const isSettingsActive = computed(() => ['/dashboard/settings', '/admin/data-sources', '/admin/widget-settings', '/admin/users'].includes(route.path))
+const isSettingsActive = computed(() => ['/dashboard/settings', '/admin/data-sources', '/admin/widget-settings'].includes(route.path))
 
 const toggleSettings = () => {
   if (isCollapsed.value) {

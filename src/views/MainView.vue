@@ -26,7 +26,7 @@ onMounted(loadDashboards)
 </script>
 
 <template>
-  <main class="flex-1 p-10 overflow-y-auto bg-[#17151C]">
+  <main class="dashboard-home min-h-full flex-1 p-4 sm:p-10 overflow-y-auto bg-[#17151C]">
     <div class="max-w-5xl mx-auto text-center">
       <header class="mb-10">
       

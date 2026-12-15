@@ -29,6 +29,156 @@
   color-scheme: dark;
 }
 
+:root[data-color="blue"] { --system-color: #3b82f6; }
+:root[data-color="green"] { --system-color: #10b981; }
+:root[data-color="violet"] { --system-color: #a855f7; }
+:root[data-color="amber"] { --system-color: #f59e0b; }
+
+:root[data-color] {
+  --skin-page: color-mix(in srgb, var(--system-color) 11%, #10171e);
+  --skin-panel: color-mix(in srgb, var(--system-color) 15%, #19212d);
+  --skin-raised: color-mix(in srgb, var(--system-color) 21%, #1f2937);
+  --skin-control: color-mix(in srgb, var(--system-color) 26%, #283343);
+  --skin-field: color-mix(in srgb, var(--system-color) 8%, #101825);
+  --skin-line: color-mix(in srgb, var(--system-color) 40%, #50617a);
+  --skin-accent: color-mix(in srgb, var(--system-color) 50%, white);
+  --skin-muted: color-mix(in srgb, var(--system-color) 12%, #d2deeb);
+}
+:root {
+  --page-background: radial-gradient(ellipse at top right, #30284b80, transparent 65%), #17151c;
+}
+:root[data-theme="light"] {
+  --page-background: radial-gradient(ellipse at top right, #e2e8ff, transparent 65%), #f5f7fc;
+}
+:root[data-color] { --page-background: var(--skin-page); }
+:root[data-color][data-theme="light"] {
+  --page-background: color-mix(in srgb, var(--system-color) 32%, #f5f7fc);
+  --light-panel: color-mix(in srgb, var(--system-color) 8%, white);
+}
+#app, :root .portal {
+  background: var(--page-background);
+}
+:root[data-color] .portal .system-card {
+  background: var(--skin-panel);
+  border-color: var(--skin-line);
+}
+:root[data-color] .portal .system-card:hover { border-color: var(--skin-accent); }
+:root[data-color] .portal .system-card :is(.text-blue-300, .text-violet-300) { color: var(--skin-accent); }
+:root[data-color][data-theme="light"] .portal .system-card {
+  background: var(--light-panel);
+}
+:root[data-color][data-theme="light"] .portal .system-card :is(.text-blue-300, .text-violet-300) {
+  color: color-mix(in srgb, var(--system-color) 34%, #101825);
+}
+#app .app-shell, #app .app-shell main:not(.portal) {
+  background: transparent !important;
+}
+:root[data-color] .app-shell :is(.systems-menu, aside[class*="bg-[#1f1b24]"], aside[class*="bg-[#211e28]"]) {
+  background-color: var(--skin-panel) !important;
+}
+:root[data-color] .app-shell:not(.systems-shell) :is(.skin-panel, section[class*="bg-[#211e28]"], aside[class*="bg-[#211e28]"], nav[class*="bg-[#211e28]"]),
+:root[data-color] .dashboard-shell :is(.glass-header, .glass-card, .glass-panel, .chart-card, .data-grid-card) {
+  background: var(--skin-panel) !important;
+  border-color: var(--skin-line) !important;
+}
+:root[data-color] .dashboard-shell .glass-card > .bg-gradient-to-br { display: none; }
+:root[data-color] .skin-panel :is(input:not([type=checkbox]), select),
+:root[data-color] .dashboard-shell .data-grid-card :is(.bg-slate-900, .overflow-x-auto) {
+  background-color: var(--skin-field);
+  border-color: var(--skin-line);
+}
+:root[data-color] .dashboard-shell .data-grid-card :is(thead, tfoot) {
+  background-color: var(--skin-raised);
+}
+.dashboard-shell .background-effects { display: none; }
+:root[data-color] .app-shell :is(.login-card, .dashboard-home .group, .design-header, .widget-menu) {
+  background: var(--skin-panel);
+  border-color: var(--skin-line);
+}
+:root[data-color] .canvas-page .canvas {
+  --panel: var(--skin-panel);
+  --line: var(--skin-line);
+  --active: var(--skin-accent);
+  --muted: var(--skin-muted);
+  --text: #f4f8ff;
+}
+:root[data-color] .canvas-page :is(header, .pane-header, .node-head, .relations li, .links li, .result-grid tr:nth-child(even) td) {
+  background: var(--skin-raised);
+  border-color: var(--skin-line);
+}
+:root[data-color] .canvas-page .assistant header { background: transparent; }
+:root[data-color] .canvas-page :is(.assistant, .node, .result-grid td, .pick-all) {
+  background: var(--skin-panel);
+  border-color: var(--skin-line);
+  outline-color: var(--skin-line);
+}
+:root[data-color] .canvas-page :is(.sql-editor, .assistant textarea, .library input[type=search], .canvas select, .canvas input:not([type=checkbox])) {
+  background: var(--skin-field);
+  border-color: var(--skin-line);
+}
+:root[data-color] .canvas-page :is(.back, button:not(.handle, .column, .join-side), .result-grid th, .pill) {
+  background: var(--skin-control);
+  border-color: var(--skin-line);
+  color: #f4f8ff;
+}
+:root[data-color] .canvas-page :is(.back:hover, button:not(:disabled, .join-side):hover, .column[aria-pressed=true]) {
+  background: color-mix(in srgb, var(--skin-control) 78%, var(--skin-accent));
+  box-shadow: inset 0 0 0 1px var(--skin-accent);
+}
+:root[data-color] .canvas-page .canvas button:is(.accent, .mint, .restore-confirm) {
+  background: var(--skin-accent);
+  color: #101825;
+}
+:root[data-color] .canvas-page :is(.eye, .small, .response p:not(.error)) { color: var(--skin-muted); }
+:root[data-color] .canvas-page .response { border-color: var(--skin-line); }
+:root[data-color] .canvas-page input[type=checkbox] { accent-color: var(--skin-accent); }
+:root[data-color] .canvas-page .pane-divider {
+  background: linear-gradient(transparent 3px, var(--skin-line) 3px 5px, transparent 5px);
+}
+:root[data-color] .canvas-page .board {
+  background: radial-gradient(circle, var(--skin-line) 1px, transparent 1.4px) 0 0 / 18px 18px, var(--skin-field);
+}
+:root[data-color] .systems-menu .menu-link.active {
+  background-color: color-mix(in srgb, var(--system-color) 22%, transparent);
+  color: color-mix(in srgb, var(--system-color) 42%, white);
+}
+
+:root[data-theme="light"] .portal {
+  color-scheme: light;
+  color: #182440;
+}
+[data-theme="light"] .portal :is(header, a, .border-t) { border-color: #d6dfef; }
+[data-theme="light"] .portal .system-card { background: white; box-shadow: 0 6px 22px #243b6410; }
+[data-theme="light"] .portal .system-card:hover { background: #f8faff; border-color: #6383d6; }
+[data-theme="light"] .portal :is(.text-slate-400, .text-gray-400) { color: #52617a; }
+[data-theme="light"] .portal :is(.text-blue-300, .text-blue-400) { color: #205abb; }
+[data-theme="light"] .portal :is(.text-violet-300, .text-indigo-300) { color: #643abb; }
+[data-theme="light"] .portal :is(.text-rose-200, .text-rose-300) { color: #a51940; }
+[data-theme="light"] .portal .text-amber-200 { color: #884406; }
+[data-theme="light"] .portal .text-emerald-300 { color: #047857; }
+
+[data-theme="light"] .app-shell:not(.systems-shell) {
+  filter: invert(1) hue-rotate(180deg);
+  --skin-panel: #000;
+}
+:root[data-theme="light"][data-color] .app-shell:not(.systems-shell) {
+  --panel-offset: 255 - .426 * r - 1.43 * g - .144 * b;
+  --skin-panel: rgb(from var(--light-panel) calc(r + var(--panel-offset)) calc(g + var(--panel-offset)) calc(b + var(--panel-offset)));
+}
+[data-theme="light"] .app-shell:not(.systems-shell) :is(aside.sticky, aside:has(> #archive-nav)) {
+  filter: invert(1) hue-rotate(180deg);
+  background: #211e28 !important;
+}
+:root[data-theme="light"][data-color] .app-shell:not(.systems-shell) :is(aside.sticky, aside:has(> #archive-nav)) {
+  background: color-mix(in srgb, var(--system-color) 15%, #19212d) !important;
+}
+[data-theme="light"] .app-shell:not(.systems-shell) :is(img, video, iframe, object, canvas, .chart-swatch, .archive-folder-icon, .archive-file-icon) {
+  filter: invert(1) hue-rotate(180deg);
+}
+[data-theme="light"] .app-shell:not(.systems-shell) dialog :is(img, video, iframe, object, canvas, .chart-swatch) {
+  filter: none;
+}
+
 
 html {
   font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;

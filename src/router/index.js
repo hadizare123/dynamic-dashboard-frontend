@@ -4,9 +4,14 @@ import MainView from '../views/MainView.vue'
 import { apiFetch, sessionUser } from '../api/authApi'
 
 const routes = [
-  { path: '/systems', name: 'systems', component: () => import('../views/SystemsView.vue'), meta: { standalone: true } },
+  { path: '/systems', component: () => import('../views/SystemsView.vue'), meta: { standalone: true, portal: true }, children: [
+    { path: '', name: 'systems' },
+    { path: 'settings/users', name: 'portal-users', component: () => import('../views/UserSettingsView.vue'), meta: { requiresAdmin: true, portalSettings: true } },
+    { path: 'settings/roles', name: 'portal-roles', component: () => import('../views/RoleSettingsView.vue'), meta: { requiresAdmin: true, portalSettings: true } },
+    { path: 'settings/user-roles', name: 'portal-user-roles', component: () => import('../views/UserRoleSettingsView.vue'), meta: { requiresAdmin: true, portalSettings: true } },
+  ] },
   ...documentRoutes,
-  { path: '/admin/users', component: () => import('../views/UserSettingsView.vue'), meta: { userAdmin: true } },
+  { path: '/admin/users', redirect: { name: 'portal-users' } },
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
   { path: '/admin/dashboard-design', component: () => import('../views/DashboardDesign.vue'), meta: { requiresAuth: true } },
   {
@@ -69,7 +74,7 @@ router.beforeEach(async to => {
     if (response.ok) {
       const user = await response.json()
       sessionUser.value = user
-      return (to.meta.userAdmin || to.meta.requiresAdmin) && !user.isAdmin ? '/main' : true
+      return to.meta.requiresAdmin && !user.isAdmin ? (to.meta.portal ? '/systems' : '/main') : true
     }
   } catch {}
   sessionUser.value = null

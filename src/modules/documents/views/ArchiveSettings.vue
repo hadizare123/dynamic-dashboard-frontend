@@ -34,7 +34,7 @@ onMounted(() => sync())
   <main dir="rtl" class="min-h-screen bg-[#17151c] p-8 text-slate-100">
     <div class="mx-auto max-w-3xl">
       <h1 class="text-xl font-bold">تنظیمات بایگانی اسناد</h1>
-      <form class="space-y-4 rounded-2xl border border-white/10 bg-[#211e28] p-6" @submit.prevent="sync(true)">
+      <form class="skin-panel space-y-4 rounded-2xl border border-white/10 bg-[#211e28] p-6" @submit.prevent="sync(true)">
         <label for="archive-path" class="block font-bold">مسیر پوشه اصلی بایگانی</label>
         <p class="text-sm text-slate-300">از فهرست پوشه‌های بایگانی روی سرور انتخاب کنید. تغییر پوشه، فایل‌ها را جابه‌جا نمی‌کند.</p>
         <select id="archive-path" v-model="path" dir="ltr" :disabled="busy || !locations.length" class="w-full rounded-lg border border-slate-500 bg-[#17151c] p-3">

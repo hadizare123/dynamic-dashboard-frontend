@@ -46,7 +46,7 @@ async function save() {
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <p v-if="message" role="status" class="success">{{ message }}</p>
     <div class="users-layout">
-      <form @submit.prevent="save">
+      <form class="skin-panel" @submit.prevent="save">
         <h2>{{ editing ? 'ویرایش کاربر' : 'کاربر جدید' }}</h2>
         <fieldset :disabled="loading || saving">
           <label>نام کاربری<input v-model="form.username" required maxlength="100" autocomplete="off" dir="auto" /></label>
@@ -59,7 +59,7 @@ async function save() {
             <button v-if="editing" type="button" @click="reset">انصراف</button></div>
         </fieldset>
       </form>
-      <section>
+      <section class="skin-panel">
         <div class="list-header"><h2>کاربران <span>{{ users.length }}</span></h2><button type="button" :disabled="saving || loading" @click="reset">＋ کاربر جدید</button></div>
         <p v-if="loading">در حال بارگذاری…</p>
         <article v-for="user in users" :key="user.userId">
@@ -71,17 +71,4 @@ async function save() {
     </div>
   </main>
 </template>
-<style scoped>
-.users-page { padding:32px; color:#e2e8f0 } h1 { font-size:24px; font-weight:700 } header p { color:#94a3b8; margin:10px 0 24px }
-.users-layout { display:grid; grid-template-columns:minmax(260px,360px) minmax(0,1fr); gap:24px }
-form,section { border:1px solid #454052; border-radius:18px; padding:24px; background:#24212d }
-h2 { font-weight:700; margin-bottom:20px } fieldset,label { display:flex; flex-direction:column; gap:10px } fieldset { gap:16px }
-input:not([type=checkbox]) { width:100%; border:1px solid #625970; border-radius:8px; padding:10px; background:#19171f; color:white }
-input:focus-visible,button:focus-visible { outline:2px solid #60a5fa; outline-offset:2px }
-small { display:block; color:#94a3b8; font-size:12px } button { border:1px solid #55516a; border-radius:8px; padding:8px 14px }
-button:hover { background:#ffffff0a } button.primary { background:#2563eb; border-color:#3b82f6 } button:disabled { opacity:.5 }
-.toggle,.actions { display:flex; flex-direction:row; gap:10px; align-items:center } article { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:15px 0; border-top:1px solid #ffffff12 }
-article>div { flex:1; overflow-wrap:anywhere } .badge { color:#6ee7b7; background:#10b98118; border-radius:20px; padding:3px 10px; font-size:12px }.inactive { color:#fda4af; background:#f43f5e18 }
-.list-header { display:flex; justify-content:space-between; align-items:baseline; gap:12px }.error { color:#fda4af; margin-bottom:16px }.success { color:#6ee7b7; margin-bottom:16px }.hint { color:#fcd34d; font-size:12px }
-@media(max-width:900px) { .users-layout { grid-template-columns:1fr }.users-page { padding:16px } }
-</style>
+

@@ -1,9 +1,7 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, shallowRef } from 'vue'
-import { approveArchivePdf, archiveSettings, convertArchiveImage, fetchApprovalCategories } from '../api/documentsApi'
-import DocumentsView from './DocumentsView.vue'
-
-const pdfArchive = ref(null)
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
+import { archiveSettings, convertArchiveImage } from '../api/documentsApi'
 
 const destination = ref('')
 const loading = ref(true), running = ref(false), stopping = ref(false)
@@ -16,50 +14,9 @@ const ignored = ref(0)
 const formatCount = new Intl.NumberFormat('fa-IR').format
 const converted = ref(0), skipped = ref(0), failed = ref(0), done = ref(0)
 const issues = ref([])
-const archiveDestination = ref(''), approvalCategories = ref([])
-const categoriesLoading = ref(false), categoriesError = ref(''), approving = ref(''), approvalNotice = ref('')
-const selections = reactive(Object.create(null)), approvalErrors = reactive(Object.create(null))
 const normalizePersonnel = name => name.replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) & 15))
 const personnelCount = computed(() => new Set(files.value.map(entry => entry.personnel)).size)
-const canApproveFile = path => /^(?:__pdf_pending__\/)?[0-9۰-۹٠-٩]{1,32}\/.+\.pdf$/i.test(path)
 let controller
-
-async function loadCategories() {
-  if (categoriesLoading.value || approving.value) return
-  categoriesLoading.value = true
-  categoriesError.value = ''
-  try {
-    approvalCategories.value = await fetchApprovalCategories()
-  } catch (e) {
-    categoriesError.value = persianError(e, 'خواندن دسته‌بندی‌ها ممکن نشد.')
-  } finally {
-    categoriesLoading.value = false
-  }
-}
-
-async function approve(path) {
-  const categoryId = selections[path]
-  if (approving.value || running.value || !categoryId || !canApproveFile(path)) return
-  approving.value = path
-  approvalErrors[path] = ''
-  approvalNotice.value = ''
-  try {
-    const result = await approveArchivePdf(path, categoryId)
-    if (result.queue_removed === false) {
-      approvalErrors[path] = 'PDF در بایگانی ثبت شد، اما تغییر نام مبدأ انجام نشد. اگر فایل باز است آن را ببندید و با همین دسته‌بندی دوباره تلاش کنید.'
-      return
-    }
-  } catch (e) {
-    approvalErrors[path] = persianError(e, 'ثبت PDF در بایگانی ممکن نشد.')
-    return
-  } finally {
-    approving.value = ''
-  }
-  delete selections[path]
-  delete approvalErrors[path]
-  approvalNotice.value = `«${path.split('/').at(-1)}» ثبت شد و از صف تأیید خارج شد.`
-  pdfArchive.value?.removeApproved(path)
-}
 
 async function readDestination() {
   loading.value = true
@@ -67,9 +24,8 @@ async function readDestination() {
   try {
     const settings = await archiveSettings()
     destination.value = settings.pdf_root_path || ''
-    archiveDestination.value = settings.root_path || ''
   } catch (e) {
-    destination.value = archiveDestination.value = ''
+    destination.value = ''
     error.value = persianError(e, 'خواندن مسیر ذخیره ممکن نشد.')
   } finally {
     loading.value = false
@@ -109,7 +65,7 @@ function setFolder(name, images) {
 function selectFolder(event) {
   const selected = Array.from(event.target.files || [])
   event.target.value = ''
-  if (!selected.length || running.value || scanning.value || approving.value) return
+  if (!selected.length || running.value || scanning.value) return
   setFolder(selected[0].webkitRelativePath.split('/')[0], selected
     .filter(file => isJpeg(file.name))
     .map(file => ({ file, path: file.webkitRelativePath.split('/').slice(1).join('/') || file.name })))
@@ -118,7 +74,7 @@ function selectFolder(event) {
 function allowFolderDrag(event) {
   if (!event.dataTransfer?.types.includes('Files')) return
   event.preventDefault()
-  event.dataTransfer.dropEffect = running.value || scanning.value || approving.value ? 'none' : 'copy'
+  event.dataTransfer.dropEffect = running.value || scanning.value ? 'none' : 'copy'
   if (event.type === 'dragenter') dragDepth.value++
 }
 
@@ -145,7 +101,7 @@ async function readFolderEntries(directory, images) {
 
 async function dropFolder(event) {
   dragDepth.value = 0
-  if (running.value || scanning.value || approving.value) return
+  if (running.value || scanning.value) return
   const items = Array.from(event.dataTransfer?.items || []).filter(item => item.kind === 'file')
   const getEntry = items[0]?.getAsEntry || items[0]?.webkitGetAsEntry
   if (!getEntry) {
@@ -171,7 +127,7 @@ async function dropFolder(event) {
 }
 
 async function convertAll() {
-  if (running.value || scanning.value || approving.value || !files.value.length || !destination.value) return
+  if (running.value || scanning.value || !files.value.length || !destination.value) return
   resetProgress()
   running.value = true
   stopping.value = false
@@ -206,11 +162,14 @@ async function convertAll() {
     running.value = false
     stopping.value = false
     controller = undefined
-    if (!run.signal.aborted && converted.value) pdfArchive.value?.reload()
   }
 }
 
-onMounted(() => { readDestination(); loadCategories() })
+onMounted(readDestination)
+onBeforeRouteLeave(to => {
+  if (!running.value || to.name === 'login') return true
+  return window.confirm('تبدیل هنوز در حال اجراست. با خروج، تصاویر باقی‌مانده ارسال نمی‌شوند. از این صفحه خارج می‌شوید؟')
+})
 onUnmounted(() => controller?.abort())
 </script>
 
@@ -218,10 +177,10 @@ onUnmounted(() => controller?.abort())
   <main lang="fa" dir="rtl" class="min-h-screen bg-[#17151c] p-8 text-slate-100">
     <div class="mx-auto max-w-6xl space-y-5">
       <h1 class="text-xl font-bold">تبدیل به <bdi dir="ltr">PDF</bdi></h1>
-      <details class="rounded-2xl border border-white/10 bg-[#211e28]">
-        <summary class="cursor-pointer rounded-2xl bg-[#047857] px-5 py-4 font-semibold text-white focus-visible:outline focus-visible:outline-violet-400">
-          تبدیل تصاویر <bdi dir="ltr" >JPG</bdi> و <bdi dir="ltr">JPEG</bdi> به <bdi dir="ltr">PDF</bdi>
-        </summary>
+      <section class="rounded-2xl border border-white/10 bg-[#211e28]" aria-labelledby="pdf-conversion-title">
+        <h2 id="pdf-conversion-title" class="rounded-t-2xl bg-[#047857] px-5 py-4 font-semibold text-white">
+          تبدیل تصاویر <bdi dir="ltr">JPG</bdi> و <bdi dir="ltr">JPEG</bdi> به <bdi dir="ltr">PDF</bdi>
+        </h2>
       <form class="space-y-4 border-t border-white/10 p-5" @submit.prevent="convertAll">
         <p class="text-sm text-slate-300">پوشه‌ای از همین دستگاه انتخاب کنید. هر تصویر <bdi dir="ltr">JPG</bdi> یا <bdi dir="ltr">JPEG</bdi> به یک <bdi dir="ltr">PDF</bdi> هم‌نام تبدیل می‌شود. زیرپوشه‌ها حفظ می‌شوند و فایل‌های خروجی موجود بازنویسی نمی‌شوند.</p>
         <p v-if="loading">در حال بررسی مسیر ذخیره…</p>
@@ -230,7 +189,7 @@ onUnmounted(() => controller?.abort())
 
         <div role="group" aria-labelledby="pdf-source-label" class="space-y-2">
           <p id="pdf-source-label" class="font-bold">پوشهٔ محلی تصاویر</p>
-          <input ref="folderInput" type="file" webkitdirectory multiple hidden :disabled="running || scanning || !!approving" @change="selectFolder" />
+          <input ref="folderInput" type="file" webkitdirectory multiple hidden :disabled="running || scanning" @change="selectFolder" />
           <div
             class="space-y-3 rounded-lg border-2 border-dashed p-6 text-center"
             :class="dragDepth && !running && !scanning ? 'border-violet-400 bg-violet-500/15' : 'border-slate-500 bg-[#17151c]'"
@@ -246,13 +205,13 @@ onUnmounted(() => controller?.abort())
               <template v-else-if="folderName"><bdi>{{ folderName }}</bdi> — {{ formatCount(files.length) }} تصویر قابل تبدیل برای {{ formatCount(personnelCount) }} شمارهٔ پرسنلی</template>
               <template v-else>هنوز پوشه‌ای انتخاب نشده است.</template>
             </p>
-            <button type="button" :disabled="running || scanning || !!approving" aria-describedby="pdf-folder-hint" class="rounded-lg bg-white/10 px-4 py-2 text-sm hover:bg-white/15 focus-visible:outline focus-visible:outline-blue-400 disabled:opacity-50" @click="folderInput?.click()">یا انتخاب پوشه با دکمه</button>
+            <button type="button" :disabled="running || scanning" aria-describedby="pdf-folder-hint" class="rounded-lg bg-white/10 px-4 py-2 text-sm hover:bg-white/15 focus-visible:outline focus-visible:outline-blue-400 disabled:opacity-50" @click="folderInput?.click()">یا انتخاب پوشه با دکمه</button>
           </div>
           <p id="pdf-folder-hint" class="text-sm text-slate-300">نام پوشهٔ اصلی آزاد است؛ نام زیرپوشه‌های مستقیم آن باید شمارهٔ پرسنلی (۱ تا ۳۲ رقم، مانند <bdi dir="ltr">001234</bdi>) باشد. تصاویر فقط بعد از زدن «شروع تبدیل» به سرور ارسال می‌شوند.</p>
           <p v-if="ignored" role="status" class="text-sm text-amber-300">{{ formatCount(ignored) }} تصویر خارج از زیرپوشه‌های پرسنلی معتبر است و ارسال نمی‌شود.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button type="submit" :disabled="loading || running || scanning || !!approving || !destination || !files.length" class="rounded-lg bg-violet-600 px-5 py-2 disabled:opacity-50">شروع تبدیل</button>
+          <button type="submit" :disabled="loading || running || scanning || !destination || !files.length" class="rounded-lg bg-violet-600 px-5 py-2 disabled:opacity-50">شروع تبدیل</button>
           <button v-if="running" type="button" :disabled="stopping" class="rounded-lg border border-white/20 px-5 py-2 disabled:opacity-50" @click="stopping = true">{{ stopping ? 'در حال توقف…' : 'توقف پس از فایل جاری' }}</button>
         </div>
 
@@ -269,44 +228,10 @@ onUnmounted(() => controller?.abort())
           </ul>
         </details>
       </form>
-      </details>
-      <p class="text-sm text-emerald-300" role="status">{{ approvalNotice }}</p>
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-300">
-        <p v-if="destination" class="min-w-0 break-all">مسیر خروجی تبدیل PDF: <bdi dir="ltr">{{ destination }}</bdi></p>
-        </div>
-      <DocumentsView ref="pdfArchive" pdf-archive>
-        <template #archive-actions>
-          <div class="mt-4 space-y-2 text-sm text-slate-300">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="font-semibold text-slate-100">تأیید و ثبت PDFها</h3>
-              <button type="button" :disabled="categoriesLoading || !!approving" class="rounded-lg border border-white/20 px-3 py-2 disabled:opacity-50" @click="loadCategories">بازخوانی دسته‌بندی‌ها</button>
-            </div>
-            <p>پوشهٔ شمارهٔ پرسنلی را باز کنید، روی کارت PDF کلیک کنید و از پنجرهٔ پیش‌نمایش دسته‌بندی را انتخاب کنید.</p>
-            <p v-if="categoriesLoading" role="status">در حال خواندن دسته‌بندی‌ها…</p>
-            <p v-else-if="categoriesError" class="text-rose-300" role="alert">{{ categoriesError }}</p>
-            <p v-else-if="!approvalCategories.length" class="text-amber-300">ابتدا در <RouterLink :to="{ name: 'archive-categories' }" class="underline">تعریف دسته‌بندی</RouterLink> یک دسته‌بندی بسازید.</p>
-          </div>
-        </template>
-        <template #file-actions="{ file, inPreview }">
-          <div v-if="inPreview" class="space-y-2 border-t border-white/10 pt-3 text-sm">
-            <template v-if="canApproveFile(file.path)">
-              <div class="mx-auto flex max-w-md items-stretch gap-2">
-                <select v-model="selections[file.path]" :aria-label="`دسته‌بندی برای ${file.name}`" :disabled="categoriesLoading || !approvalCategories.length || !!approving" class="min-w-0 flex-1 rounded-lg border border-white/20 bg-[#17151c] px-2 py-2 text-sm disabled:opacity-50">
-                  <option :value="undefined" disabled>انتخاب دسته‌بندی</option>
-                  <option v-for="category in approvalCategories" :key="category.category_id" :value="category.category_id">{{ category.title }} — {{ category.code }}</option>
-                </select>
-                <button type="button" :disabled="running || categoriesLoading || !selections[file.path] || !!approving || !archiveDestination" class="min-h-10 shrink-0 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium disabled:opacity-50" @click="approve(file.path)">{{ approving === file.path ? 'در حال ثبت…' : 'تأیید و ثبت' }}</button>
-              </div>
-              <p v-if="categoriesLoading" role="status" class="text-slate-300">در حال خواندن دسته‌بندی‌ها…</p>
-              <p v-else-if="categoriesError" class="text-rose-300" role="alert">{{ categoriesError }}</p>
-              <p v-else-if="!approvalCategories.length" class="text-amber-300">هنوز دسته‌بندی‌ای تعریف نشده است.</p>
-              <p v-else-if="!loading && !archiveDestination" class="text-amber-300">مسیر پوشهٔ اصلی بایگانی را در تنظیمات مشخص کنید.</p>
-              <p v-if="approvalErrors[file.path]" class="text-rose-300" role="alert">{{ approvalErrors[file.path] }}</p>
-            </template>
-            <p v-else class="text-amber-300">برای ثبت، PDF باید داخل زیرپوشه‌ای با نام شمارهٔ پرسنلی در مسیر خروجی PDF یا در صف تبدیل باشد.</p>
-          </div>
-        </template>
-      </DocumentsView>
+      </section>
+      <RouterLink v-if="converted && !running" :to="{ name: 'archive-pdf-pending' }" class="inline-flex rounded-lg border border-white/20 px-4 py-2 text-sm text-emerald-300 hover:bg-white/5">
+        مشاهدهٔ PDFهای در انتظار تأیید
+      </RouterLink>
     </div>
   </main>
 </template>

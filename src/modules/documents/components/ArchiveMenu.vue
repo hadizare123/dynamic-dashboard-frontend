@@ -10,7 +10,8 @@ const links = [
   { path: '/documents', label: 'پرونده‌های پرسنل', icon: '▤' },
   { path: '/documents/settings', label: 'تنظیمات بایگانی', icon: '⚙', admin: true },
   { path: '/documents/settings/categories', label: 'تعریف دسته‌بندی', icon: '▱', admin: true },
-  { path: '/documents/convert-pdf', label: 'تبدیل به PDF', icon: '⇄', admin: true }
+  { path: '/documents/convert-pdf', label: 'تبدیل به PDF', icon: '⇄', admin: true },
+  { path: '/documents/pdf-pending', label: 'در انتظار تأیید', icon: '◷', admin: true }
 ]
 </script>
 <template>

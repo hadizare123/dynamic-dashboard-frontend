@@ -1,0 +1,33 @@
+.users-page { padding:24px 0; color:#e2e8f0 }
+.users-page h1 { font-size:24px; font-weight:700 }
+.users-page header p { color:#94a3b8; margin:10px 0 24px }
+.users-page .users-layout { display:grid; grid-template-columns:minmax(240px,360px) minmax(0,1fr); gap:24px }
+/* Only the management panels opt in; layout sections remain unstyled. */
+.users-page .users-layout > .skin-panel { border:1px solid #454052; border-radius:18px; padding:24px; background:#24212d }
+.users-page h2 { font-weight:700; margin-bottom:20px }
+.users-page :is(fieldset,label) { display:flex; flex-direction:column; gap:10px; min-width:0 }
+.users-page fieldset { gap:16px }
+.users-page :is(input:not([type=checkbox]),select,textarea) { width:100%; border:1px solid #625970; border-radius:8px; padding:10px; background:#19171f; color:white }
+.users-page :is(input:not([type=checkbox]),select) { min-height:46px; font:inherit }
+.users-page select { appearance:none; padding-inline-end:34px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23cbd5e1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:left 10px center; background-size:16px }
+.users-page select:invalid { color:#94a3b8 }
+.users-page select option { color:#e2e8f0; background:#19171f }
+.users-page :is(input,select,textarea,button):focus-visible { outline:2px solid #60a5fa; outline-offset:2px }
+.users-page small { display:block; color:#94a3b8; font-size:12px }
+.users-page button { border:1px solid #55516a; border-radius:8px; padding:8px 14px }
+.users-page button:hover { background:#ffffff0a }
+.users-page button.primary { background:#2563eb; border-color:#3b82f6 }
+.users-page button.danger { color:#fda4af }
+.users-page button:disabled { opacity:.5 }
+.users-page :is(.toggle,.actions) { display:flex; flex-direction:row; flex-wrap:wrap; gap:10px; align-items:center }
+.users-page article { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:15px 0; border-top:1px solid #ffffff12 }
+.users-page article>div { flex:1; overflow-wrap:anywhere }
+.users-page .badge { color:#6ee7b7; background:#10b98118; border-radius:20px; padding:3px 10px; font-size:12px }
+.users-page .inactive { color:#fda4af; background:#f43f5e18 }
+.users-page .list-header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:12px }
+.users-page .error { color:#fda4af; margin-bottom:16px }
+.users-page .success { color:#6ee7b7; margin-bottom:16px }
+.users-page .hint { color:#fcd34d; font-size:12px }
+.users-page .description { color:#cbd5e1; white-space:pre-wrap; font-size:.875rem; margin-top:.3rem }
+@media(max-width:1050px) { .users-page .users-layout { grid-template-columns:1fr } }
+@media(max-width:600px) { .users-page .users-layout > .skin-panel { padding:14px } }

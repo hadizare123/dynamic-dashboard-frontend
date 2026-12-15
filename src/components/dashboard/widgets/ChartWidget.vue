@@ -157,7 +157,8 @@ function renderChart() {
     clip: { left: 11, bottom: 15, right: 5, top: 5 },
     borderRadius: isPie ? 0 : 6
   }
-  const ticks = () => ({ padding: 0, color: '#c5c9d0', font: { family: 'Tahoma', size: 11 } })
+  const light = document.documentElement.dataset.theme === 'light'
+  const ticks = () => ({ padding: 0, color: light ? '#46536a' : '#c5c9d0', font: { family: 'Tahoma', size: 11 } })
   const options = {
     layout: {},
     responsive: true,

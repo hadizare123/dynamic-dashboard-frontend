@@ -2,12 +2,14 @@
 import { computed, ref } from 'vue'
 import ArchiveBranch from '../components/ArchiveBranch.vue'
 import ArchiveCategoryIcon from '../components/ArchiveCategoryIcon.vue'
+import PersonnelFilesGrid from '../components/PersonnelFilesGrid.vue'
 import { useArchive } from '../composables/useArchive'
 
 const props = defineProps({ pdfArchive: Boolean })
 const showThumbnails = ref(false)
+const gridFiles = ref([])
 const formatCount = new Intl.NumberFormat('fa-IR').format
-const { personnelSearch, treePage, treePages, total, treeVersion, expand, openFile, search, kind, selected, loading, error, demo, viewer, activeFile, failed, page, needle, filteredTree, files, pages, visible, url, load, choose, close, hideFile } = useArchive({ pdf: props.pdfArchive })
+const { submitted, findPersonnel, personnelSearch, treePage, treePages, total, treeVersion, expand, openFile, search, kind, selected, loading, error, demo, viewer, activeFile, failed, page, needle, filteredTree, files, pages, visible, url, load, choose, close, hideFile } = useArchive({ pdf: props.pdfArchive })
 
 function siblingFiles(nodes, path) {
   if (nodes.some(node => node.kind === 'file' && node.path === path)) {
@@ -24,7 +26,7 @@ function siblingFiles(nodes, path) {
 const previewFiles = computed(() => {
   const current = activeFile.value
   if (!current) return []
-  if (files.value.some(file => file.path === current.path)) return files.value
+  if (files.value.some(file => file.path === current.path)) return props.pdfArchive ? files.value : gridFiles.value
   // A file opened from the folder tree may not belong to the current card list.
   const siblings = siblingFiles(filteredTree.value, current.path)
   return siblings.length ? siblings : [current]
@@ -65,34 +67,36 @@ defineExpose({ reload: load, removeApproved })
       <slot name="archive-actions" />
       <p v-if="demo" class="my-4 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">بایگانی آزمایشی — همهٔ شناسه‌ها، نام‌ها و مدارک ساختگی‌اند.</p>
       <div class="my-5 flex flex-wrap gap-3">
-        <input v-model="search" type="search" :aria-label="pdfArchive ? 'جستجو در PDFهای نمایش‌داده‌شده' : 'جستجوی پرسنل و اسناد'" :placeholder="pdfArchive ? 'جستجو در فایل‌های نمایش‌داده‌شده…' : 'جستجو در اسناد پرسنل بازشده…'" class="min-w-48 flex-1 rounded-xl border border-slate-500 bg-[#252131] px-4 py-3 focus:ring-2 focus:ring-violet-400" />
+        <input v-if="pdfArchive" v-model="search" type="search" aria-label="جستجو در PDFهای نمایش‌داده‌شده" placeholder="جستجو در فایل‌های نمایش‌داده‌شده…" class="min-w-48 flex-1 rounded-xl border border-slate-500 bg-[#252131] px-4 py-3 focus:ring-2 focus:ring-violet-400" />
         <button v-if="pdfArchive" type="button" :aria-pressed="showThumbnails" @click="showThumbnails = !showThumbnails" class="rounded-xl border border-white/20 px-4 py-2">{{ showThumbnails ? 'نمای آیکون' : 'نمای پیش‌نمایش' }}</button>
         <select v-else v-model="kind" aria-label="نوع سند" class="rounded-xl bg-[#252131] px-4"><option value="all">همهٔ فایل‌ها</option><option value="pdf">PDF</option><option value="image">تصاویر</option></select>
-        <button type="button" :disabled="loading" @click="load" class="rounded-xl border border-white/20 px-4 py-2">بازخوانی</button>
+        <button type="button" :disabled="loading || (!pdfArchive && (!submitted || submitted !== personnelSearch.trim()))" @click="load" class="rounded-xl border border-white/20 px-4 py-2 disabled:opacity-40">بازخوانی</button>
       </div>
       <p v-if="error" role="alert" class="my-4 text-rose-300">{{ error }}</p>
       <p v-if="loading" role="status">در حال خواندن بایگانی…</p>
       <div class="grid items-start gap-5 lg:grid-cols-[300px_1fr]">
         <aside class="max-h-[75vh] overflow-auto rounded-2xl border border-white/10 bg-[#211e28] p-4">
           <button type="button" @click="selected = null" class="mb-3 w-full rounded-lg bg-violet-500/10 p-3 text-right text-violet-200">{{ pdfArchive ? 'همهٔ موارد سطح اصلی' : 'همهٔ پرسنل' }} · {{ formatCount(total) }} {{ pdfArchive ? 'مورد' : 'پرسنل' }}</button>
-          <input v-model="personnelSearch" type="search" maxlength="200" :placeholder="pdfArchive ? 'نام پوشه یا فایل در سطح اصلی…' : 'کد ملی یا نام پرسنل…'" :aria-label="pdfArchive ? 'جستجوی پوشه‌ها و فایل‌های سطح اصلی' : 'جستجوی همه پرسنل'" class="mb-3 w-full rounded-lg border border-slate-500 bg-[#252131] p-3 text-sm" />
-          <ArchiveBranch :key="treeVersion" :nodes="filteredTree" :selected="selected?.path" :searching="!!needle || kind !== 'all'" :plain-icons="pdfArchive" @select="choose" @expand="expand" />
-          <p v-if="!loading && !filteredTree.length" class="p-3 text-sm text-slate-400">موردی پیدا نشد.</p>
+          <input v-model="personnelSearch" @keydown.enter.prevent="!$event.isComposing && findPersonnel()" type="search" maxlength="200" :placeholder="pdfArchive ? 'نام پوشه یا فایل در سطح اصلی…' : 'شماره پرسنلی را وارد کنید و Enter بزنید'" :aria-label="pdfArchive ? 'جستجوی پوشه‌ها و فایل‌های سطح اصلی' : 'جستجوی شماره پرسنلی با Enter'" class="mb-3 w-full rounded-lg border border-slate-500 bg-[#252131] p-3 text-sm" />
+          <ArchiveBranch :key="treeVersion" :nodes="filteredTree" :selected="selected?.path" :searching="!!needle || kind !== 'all'" :plain-icons="pdfArchive" :icon-only="!pdfArchive" @select="choose" @expand="expand" />
+          <p v-if="(pdfArchive || submitted) && !loading && !error && !filteredTree.length" class="p-3 text-sm text-slate-400">موردی پیدا نشد.</p>
           <nav v-if="treePages > 1" class="sticky bottom-0 mt-3 flex items-center justify-between gap-2 border-t border-white/10 bg-[#211e28] py-3 text-sm" :aria-label="pdfArchive ? 'صفحه‌بندی پوشه‌ها و فایل‌ها' : 'صفحه‌بندی پرسنل'">
             <button :disabled="treePage <= 1 || loading" @click="load(treePage - 1)" class="rounded border border-white/20 px-2 py-1 disabled:opacity-40">قبلی</button>
             <span>{{ treePage.toLocaleString('fa-IR') }} از {{ treePages.toLocaleString('fa-IR') }}</span>
             <button :disabled="treePage >= treePages || loading" @click="load(treePage + 1)" class="rounded border border-white/20 px-2 py-1 disabled:opacity-40">بعدی</button>
           </nav>
-          <p class="mt-2 text-xs text-slate-400">{{ pdfArchive ? 'برای خواندن اسناد داخل پوشه‌ها، آن‌ها را باز کنید.' : '۵۰ پرسنل در هر صفحه؛ برای دریافت اسناد، پوشه پرسنل را باز کنید.' }}</p>
+          <p class="mt-2 text-xs text-slate-400">{{ pdfArchive ? 'برای خواندن اسناد داخل پوشه‌ها، آن‌ها را باز کنید.' : 'برای مشاهدهٔ اسناد، نام پرسنل را انتخاب کنید.' }}</p>
         </aside>
         <section class="min-w-0 rounded-2xl border border-white/10 bg-[#211e28] p-5">
           <div class="mb-5 flex flex-wrap justify-between gap-2"><h2 class="break-all font-bold"><bdi>{{ selected?.path || (pdfArchive ? 'فایل‌های سطح اصلی و پوشه‌های بازشده' : 'اسناد پرسنل بازشده') }}</bdi></h2><span class="text-sm text-slate-400">{{ formatCount(files.length) }} سند</span></div>
-          <p v-if="!files.length" class="py-16 text-center text-slate-400">سندی مطابق فیلترها یافت نشد.</p>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <p v-if="pdfArchive && !files.length" class="py-16 text-center text-slate-400">سندی مطابق فیلترها یافت نشد.</p>
+          <p v-if="!pdfArchive && !submitted" class="py-12 text-center text-slate-400">برای نمایش اسناد، ابتدا شماره پرسنلی را جستجو کنید.</p>
+          <PersonnelFilesGrid v-else-if="!pdfArchive && !loading && total" v-model:search="search" :files="files" @open="openFile" @order="gridFiles = $event" />
+          <div v-else-if="pdfArchive" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <article v-for="file in visible" :key="file.path" class="min-w-0 overflow-hidden rounded-xl border border-white/10 hover:border-violet-400">
               <button type="button" @click="openFile(file)" class="block w-full text-right focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-violet-400">
               <div v-if="pdfArchive && !showThumbnails" class="flex h-24 items-center justify-center bg-white/5">
-                <svg aria-hidden="true" class="h-10 w-10" viewBox="0 0 24 24" fill="#e2e8f0"><path d="M5 2h9l5 5v15H5Z"/><path d="M8 12h8m-8 4h6" stroke="#475569" stroke-width="1.5"/></svg>
+                <svg aria-hidden="true" class="archive-file-icon h-10 w-10" viewBox="0 0 24 24" fill="#fff"><path d="M5 2h9l5 5v15H5Z"/><path d="M8 12h8m-8 4h6" stroke="#475569" stroke-width="1.5"/></svg>
               </div>
               <div v-else class="flex h-40 items-center justify-center bg-white/5 p-2"><img v-if="!failed[file.path]" :src="url(file,'thumbnail')" :alt="'پیش‌نمایش ' + file.name" loading="lazy" class="h-full w-full object-contain" @error="failed[file.path] = true" /><span v-else class="text-sm text-slate-400">پیش‌نمایش در دسترس نیست</span></div>
               <div class="p-3">
@@ -108,7 +112,7 @@ defineExpose({ reload: load, removeApproved })
               <slot name="file-actions" :file="file" :in-preview="false" />
             </article>
           </div>
-          <nav v-if="pages > 1" class="mt-5 flex justify-center gap-4" aria-label="صفحه‌بندی"><button :disabled="page === 1" @click="page--">قبلی</button><span>{{ page }} / {{ pages }}</span><button :disabled="page === pages" @click="page++">بعدی</button></nav>
+          <nav v-if="pdfArchive && pages > 1" class="mt-5 flex justify-center gap-4" aria-label="صفحه‌بندی"><button :disabled="page === 1" @click="page--">قبلی</button><span>{{ page }} / {{ pages }}</span><button :disabled="page === pages" @click="page++">بعدی</button></nav>
         </section>
       </div>
       <dialog ref="viewer" aria-label="پیش‌نمایش سند" @cancel.prevent="close" @click.self="close" @keydown="onPreviewKey" class="fixed inset-0 m-auto h-[90vh] w-[94vw] max-w-6xl rounded-2xl border border-white/20 bg-[#211e28] p-0 text-white backdrop:bg-black/80">
