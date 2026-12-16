@@ -94,7 +94,7 @@ onMounted(load)
         <article v-for="entry in assignments" :key="`${entry.userId}:${entry.roleId}`">
           <div><strong dir="auto">{{ entry.username }}</strong><small>{{ entry.roleTitle }} — <bdi dir="ltr">{{ entry.roleCode }}</bdi></small></div>
           <span v-if="!entry.isActive" class="badge inactive">حساب غیرفعال</span>
-          <button type="button" class="danger" :disabled="loading || saving" @click="remove(entry)">برداشتن نقش</button>
+          <button type="button" class="danger" :disabled="loading || saving" @click="remove(entry)">حذف</button>
         </article>
       </section>
     </div>
