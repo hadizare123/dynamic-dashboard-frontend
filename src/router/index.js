@@ -84,6 +84,9 @@ router.beforeEach(async to => {
       if (to.meta.systemCode && !user.allowedSystems?.includes(to.meta.systemCode)) {
         return { name: 'systems', query: { denied: '1' } }
       }
+      if (to.meta.archivePermission && !user.archiveAccess?.[to.meta.archivePermission]) {
+        return { name: 'archive-home' }
+      }
       if (to.meta.requiresAdmin && !user.isAdmin) {
         return to.meta.portal || !user.allowedSystems?.includes('dashboard') ? '/systems' : '/main'
       }

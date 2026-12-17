@@ -35,7 +35,7 @@ async function approvalRequest(path, options) {
   return data
 }
 
-export const fetchApprovalCategories = () => approvalRequest('/categories')
+export const fetchApprovalCategories = () => approvalRequest('/pdf/categories')
 export const approveArchivePdf = (path, categoryId) => approvalRequest('/pdf/approve', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, category_id: categoryId }),
 })

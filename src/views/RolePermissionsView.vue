@@ -1,13 +1,17 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import AccessDeleteDialog from '../components/AccessDeleteDialog.vue'
 import { adminRequest } from '../api/accessAdminApi'
 
 const roles = ref([]), users = ref([]), resources = ref([])
 const roleId = ref(null), formId = ref(null), userId = ref(null), systemId = ref(null)
+const userQuery = ref(''), userSearchBusy = ref(false), userSearchError = ref(''), userSearched = ref(false)
+const userDialog = ref(null), selectedUser = ref(null)
+let userSearchRequest = 0, previewRequest = 0
 const baseline = ref(new Map()), pending = ref(new Map()), preview = ref(null)
-const query = ref(''), roleQuery = ref(''), includeInactive = ref(false), accessibleOnly = ref(false)
+const query = ref(''), roleQuery = ref(''), includeInactive = ref(false)
+const expandedResources = ref(new Set())
 const busy = ref(false), previewBusy = ref(false), error = ref(''), notice = ref(''), previewError = ref('')
 const clearTarget = ref(null), clearError = ref('')
 const labels = { SYSTEM:'سامانه', MENU:'منو', FORM:'فرم', SECTION:'بخش', FIELD:'فیلد', ACTION:'عملیات', GRID:'گرید', COLUMN:'ستون', TAB:'زبانه', REPORT:'گزارش' }
@@ -65,6 +69,31 @@ const visibleRows = computed(() => {
   }
   return candidates.filter(r => shown.has(r.resourceId))
 })
+const visibleParents = computed(() => {
+  const ids = new Set(visibleRows.value.map(row => row.resourceId))
+  return new Map(visibleRows.value.map(row => [
+    row.resourceId,
+    ancestry(row.resourceId).find(parent => ids.has(parent.resourceId))?.resourceId ?? null,
+  ]))
+})
+const expandableResources = computed(() => new Set([...visibleParents.value.values()].filter(id => id != null)))
+const displayedResources = computed(() => visibleRows.value.filter(row => {
+  let parent = visibleParents.value.get(row.resourceId)
+  while (parent != null) {
+    if (!expandedResources.value.has(parent)) return false
+    parent = visibleParents.value.get(parent)
+  }
+  return true
+}))
+function toggleResource(id) {
+  const next = new Set(expandedResources.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expandedResources.value = next
+}
+watch([query, formId, includeInactive], () => {
+  expandedResources.value = query.value.trim() ? new Set(expandableResources.value) : new Set()
+})
 const selectedRole = computed(() => roles.value.find(r => r.roleId === roleId.value))
 const clearDisabled = computed(() => !selectedRole.value || busy.value || previewBusy.value || !!pending.value.size || !baseline.value.size)
 const visibleRoles = computed(() => roles.value.filter(r => `${r.title} ${r.code}`.toLowerCase().includes(roleQuery.value.trim().toLowerCase())))
@@ -72,7 +101,7 @@ const decisions = computed(() => new Map((preview.value?.decisions ?? []).map(d 
 const previewRoles = computed(() => new Map((preview.value?.roles ?? []).map(r => [r.roleId, r.title])))
 const previewRows = computed(() => visibleRows.value.filter(r => {
   const d = decisions.value.get(r.resourceId)
-  return d && (!accessibleOnly.value || d.effectiveLevel > 0)
+  return d && d.effectiveLevel > 0
 }))
 const fullDisabled = computed(() => busy.value || !activeForm.value || ancestry(formId.value).some(r => !r.isActive))
 
@@ -111,13 +140,12 @@ function setBaseline(rows) {
 async function load() {
   busy.value = true; error.value = ''; notice.value = ''; preview.value = null
   try {
-    const [r, u, c] = await Promise.all([adminRequest('/roles'), adminRequest('/users'), adminRequest('/resources?include_inactive=true')])
+    const [r, c] = await Promise.all([adminRequest('/roles'), adminRequest('/resources?include_inactive=true')])
     const selected = r.some(item => item.roleId === roleId.value) ? roleId.value : null
     const saved = selected == null ? [] : await adminRequest(`/roles/${selected}/permissions`)
-    roles.value = r; users.value = u; resources.value = c; roleId.value = selected
+    roles.value = r; resources.value = c; roleId.value = selected
     if (!forms.value.some(f => f.resourceId === formId.value)) formId.value = null
     if (!selectedSystem.value) systemId.value = null
-    if (!u.some(item => item.userId === userId.value)) userId.value = null
     setBaseline(saved)
   } catch (e) { error.value = e.message }
   finally { busy.value = false }
@@ -165,12 +193,56 @@ async function confirmClearPermissions() {
   finally { busy.value = false }
 }
 function discard() { pending.value = new Map(); error.value = ''; notice.value = '' }
+watch(userQuery, () => {
+  userSearchRequest++
+  previewRequest++
+  users.value = []
+  userId.value = null
+  selectedUser.value = null
+  if (userDialog.value?.open) userDialog.value.close()
+  preview.value = null
+  previewBusy.value = false
+  previewError.value = ''
+  userSearchError.value = ''
+  userSearched.value = false
+  userSearchBusy.value = false
+})
+async function searchUsers() {
+  const term = userQuery.value.trim()
+  if (!term || busy.value || previewBusy.value) return
+  const request = ++userSearchRequest
+  userSearchBusy.value = true; userSearchError.value = ''; userSearched.value = false
+  previewRequest++
+  users.value = []; userId.value = null; selectedUser.value = null; preview.value = null; previewError.value = ''
+  try {
+    const found = await adminRequest(`/users/search?q=${encodeURIComponent(term)}`)
+    if (request !== userSearchRequest) return
+    users.value = found; userSearched.value = true
+    if (found.length === 1) {
+      userSearchBusy.value = false
+      await chooseUser(found[0])
+    } else if (found.length > 1) {
+      await nextTick()
+      if (request === userSearchRequest && !userDialog.value?.open) userDialog.value?.showModal()
+    }
+  } catch (e) { if (request === userSearchRequest) userSearchError.value = e.message }
+  finally { if (request === userSearchRequest) userSearchBusy.value = false }
+}
+async function chooseUser(user) {
+  if (userDialog.value?.open) userDialog.value.close()
+  selectedUser.value = user
+  userId.value = user.userId
+  await loadPreview()
+}
 async function loadPreview() {
   if (!userId.value || previewBusy.value || busy.value) return
+  const request = ++previewRequest
   previewBusy.value = true; previewError.value = ''; preview.value = null
-  try { preview.value = await adminRequest(`/users/${userId.value}/permission-preview`) }
-  catch (e) { previewError.value = e.message }
-  finally { previewBusy.value = false }
+  try {
+    const result = await adminRequest(`/users/${userId.value}/permission-preview`)
+    if (request === previewRequest) preview.value = result
+  } catch (e) { if (request === previewRequest) previewError.value = e.message }
+  finally { if (request === previewRequest) previewBusy.value = false }
 }
 function blocker(d) { return index.value.get(d.blockedByResourceId)?.title ?? 'والد ناموجود' }
 function sources(d) { return d.sourceRoleIds.map(id => previewRoles.value.get(id)).filter(Boolean).join('، ') }
@@ -182,8 +254,7 @@ onMounted(load)
   <main class="users-page permissions-page">
     <header>
       <h1>مجوزهای نقش‌ها</h1>
-      <p>سطح «باز» برای ردیف سامانه، مجوز ورود آن سامانه است و پس از فعال‌سازی کنترل دسترسی سامانه‌ها اعمال می‌شود. مجوزهای فرم‌ها و جزئیات داخلشان فعلاً فقط برای پیش‌نمایش‌اند.</p>
-    </header>
+      </header>
     <div class="actions top-actions"><button type="button" :disabled="busy || previewBusy || !!pending.size" @click="load">بازخوانی فهرست‌ها و مجوزها</button></div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="success" role="status">{{ notice }}</p>
@@ -221,17 +292,27 @@ onMounted(load)
               </label>
               <button type="button" :disabled="!systemTargets.length" @click="grantSystem">دسترسی کامل به سامانه</button>
             </div>
-            <p class="hint">ورود و همهٔ منابع فعال فعلیِ سامانهٔ انتخاب‌شده، حتی خارج از فیلتر، روی «باز» قرار می‌گیرند. محدودیت‌های همان منابع جایگزین می‌شوند؛ برای ثبت باید مجوزها را ذخیره کنید.</p>
-          </fieldset>
+             </fieldset>
           <div class="actions form-actions">
             <button type="button" :disabled="fullDisabled" @click="grantForm">دسترسی کامل به فرم</button>
             <small v-if="!activeForm">ابتدا یک فرم را از «محدودهٔ نمایش» انتخاب کنید.</small>
             <small v-else-if="!busy && fullDisabled">یکی از والدهای فرم غیرفعال است.</small>
             <small v-else>همهٔ منابع فعال فعلی این فرم را باز می‌کند و محدودیت‌های همین فرم را بازنشانی می‌کند.</small>
           </div>
+          <div v-if="visibleRows.length" class="tree-actions">
+            <button type="button" @click="expandedResources = new Set(expandableResources)">باز کردن همه</button>
+            <button type="button" @click="expandedResources = new Set()">جمع کردن همه</button>
+          </div>
           <div v-if="visibleRows.length" class="resource-list" aria-label="درخت منابع">
-            <div v-for="r in visibleRows" :key="r.resourceId" class="resource-row" :style="{ '--indent': Math.min(r.depth, 7) }">
-              <div class="resource-title"><strong>{{ r.title }}</strong><small>{{ labels[r.type] }}<template v-if="!r.isActive"> · غیرفعال</template></small><small class="resource-code" dir="ltr">{{ r.code }}</small></div>
+            <div v-for="r in displayedResources" :key="r.resourceId" class="resource-row" :style="{ '--indent': Math.min(r.depth, 7) }">
+              <div class="resource-node">
+                <button v-if="expandableResources.has(r.resourceId)" type="button" class="resource-toggle"
+                  :aria-expanded="expandedResources.has(r.resourceId)"
+                  :aria-label="`${expandedResources.has(r.resourceId) ? 'جمع کردن' : 'باز کردن'} ${r.title}`"
+                  @click="toggleResource(r.resourceId)">{{ expandedResources.has(r.resourceId) ? '▾' : '◂' }}</button>
+                <span v-else class="resource-leaf" aria-hidden="true">•</span>
+                <div class="resource-title"><strong>{{ r.title }}</strong><small>{{ labels[r.type] }}<template v-if="!r.isActive"> · غیرفعال</template></small><small class="resource-code" dir="ltr">{{ r.code }}</small></div>
+              </div>
               <select :aria-label="`مجوز: ${r.title}`" :value="levelOf(r.resourceId) ?? ''" :disabled="busy || (!r.isActive && levelOf(r.resourceId) == null)"
                 @change="setLevel(r.resourceId, $event.target.value === '' ? null : Number($event.target.value))">
                 <option value="">{{ levelName(0, r.type) }}</option>
@@ -252,12 +333,28 @@ onMounted(load)
 
     <section class="skin-panel preview" aria-labelledby="permission-preview">
       <h2 id="permission-preview">پیش‌نمایش دسترسی مؤثر کاربر</h2>
-      <p>بر اساس مجوزهای ذخیره‌شده و فیلترهای منابع بالای صفحه؛ نه دسترسی فعلی سامانه.</p>
+      <p>فقط منابع قابل دسترسی بر اساس مجوزهای ذخیره‌شده و فیلترهای بالای صفحه نمایش داده می‌شوند.</p>
       <div class="actions form-actions">
-        <label>کاربر<select v-model="userId" :disabled="previewBusy || busy" @change="preview = null; previewError = ''"><option :value="null">انتخاب کاربر</option><option v-for="user in users" :key="user.userId" :value="user.userId">{{ user.username }}{{ user.isActive ? '' : ' (غیرفعال)' }}</option></select></label>
-        <button type="button" :disabled="!userId || previewBusy || busy" @click="loadPreview">{{ previewBusy ? 'در حال خواندن…' : 'نمایش دسترسی مؤثر' }}</button>
-        <label class="toggle"><input v-model="accessibleOnly" type="checkbox" /> فقط منابع قابل دسترسی</label>
+        <label>جست‌وجوی کاربر<input v-model="userQuery" type="search" maxlength="100" placeholder="نام کاربری یا کد کاربر" @keydown.enter.prevent="searchUsers" /></label>
+        <button type="button" :disabled="!userQuery.trim() || userSearchBusy || previewBusy || busy" @click="searchUsers">{{ userSearchBusy ? 'در حال جست‌وجو…' : 'جست‌وجو' }}</button>
+        <button v-if="users.length > 1" type="button" :disabled="userSearchBusy || previewBusy || busy" @click="userDialog?.showModal()">انتخاب کاربر</button>
+        <button v-if="previewError && userId" type="button" :disabled="previewBusy || busy" @click="loadPreview">تلاش دوباره</button>
       </div>
+      <p v-if="previewBusy" role="status">در حال خواندن دسترسی کاربر…</p>
+      <p v-if="selectedUser" class="hint">کاربر انتخاب‌شده: {{ selectedUser.username }} ({{ selectedUser.userId }}){{ selectedUser.isActive ? '' : ' · غیرفعال' }}</p>
+      <p v-if="userSearchError" class="error" role="alert">{{ userSearchError }}</p>
+      <p v-else-if="userSearched && !users.length" class="hint" role="status">کاربری پیدا نشد.</p>
+      <dialog ref="userDialog" class="user-search-dialog" aria-labelledby="user-search-title" @click.self="userDialog.close()">
+        <h3 id="user-search-title">انتخاب کاربر</h3>
+        <p>چند کاربر پیدا شد؛ یکی را انتخاب کنید.</p>
+        <p v-if="users.length === 30" class="hint">حداکثر ۳۰ نتیجه نمایش داده می‌شود؛ برای نتیجهٔ دقیق‌تر جست‌وجو را کامل‌تر کنید.</p>
+        <div class="user-results">
+          <button v-for="user in users" :key="user.userId" type="button" @click="chooseUser(user)">
+            <span>{{ user.username }}{{ user.isActive ? '' : ' (غیرفعال)' }}</span><small>{{ user.userId }}</small>
+          </button>
+        </div>
+        <button type="button" @click="userDialog.close()">انصراف</button>
+      </dialog>
       <p v-if="pending.size" class="hint">تغییرات ذخیره‌نشده در پیش‌نمایش حساب نمی‌شوند.</p>
       <p v-if="previewError" class="error" role="alert">{{ previewError }}</p>
       <template v-if="preview">
@@ -276,7 +373,7 @@ onMounted(load)
             </div>
           </div>
         </div>
-        <p v-else class="hint">با این فیلتر نتیجه‌ای برای نمایش وجود ندارد.</p>
+        <p v-else class="hint">منبع قابل دسترسی با این فیلتر پیدا نشد.</p>
       </template>
     </section>
     <AccessDeleteDialog v-if="clearTarget" title="پاک‌کردن همهٔ مجوزهای منابع"
@@ -303,10 +400,22 @@ onMounted(load)
 .system-grant .actions { align-items: end; }
 .inactive-toggle, .form-actions { margin: 12px 0; }
 .permissions-page button.clear-permissions:not(:disabled) { color: #e05165; border-color: #e05165; }
+.tree-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.user-search-dialog { width: min(27rem, calc(100vw - 2rem)); max-height: min(80dvh, 35rem); margin: auto; padding: 20px; border: 1px solid var(--skin-line, #625970); border-radius: 16px; background: var(--skin-panel, #24212d); color: #f1f5f9; }
+.user-search-dialog::backdrop { background: #0009; }
+.user-search-dialog h3 { font-weight: 700; font-size: 1.1rem; }
+.user-search-dialog p { margin: 10px 0; }
+.user-results { display: grid; gap: 7px; max-height: 45dvh; overflow-y: auto; margin: 12px 0; }
+.user-results button { display: flex; justify-content: space-between; gap: 12px; text-align: start; }
+.user-results small { direction: ltr; }
+.tree-actions button { font-size: .8rem; padding: 4px 9px; }
 .resource-list { max-height: 440px; overflow: auto; border-block: 1px solid #82809255; }
 .resource-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(145px, 205px); gap: 12px; align-items: center; border-bottom: 1px solid #82809233; padding: 8px; padding-inline-start: calc(8px + var(--indent) * 11px); }
 .resource-row:last-child { border-bottom: 0; }
 .resource-title, .decision { min-width: 0; overflow-wrap: anywhere; }
+.resource-node { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.permissions-page .resource-toggle { flex: none; width: 30px; height: 30px; padding: 0; text-align: center; font-size: 1rem; }
+.resource-leaf { flex: none; width: 30px; text-align: center; color: #a5b4c8; }
 .resource-code { text-align: right; }
 .preview-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .preview .form-actions { align-items: end; }

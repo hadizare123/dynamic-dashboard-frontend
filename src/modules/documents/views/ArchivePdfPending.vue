@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { sessionUser } from '../../../api/authApi'
 import { approveArchivePdf, archiveSettings, fetchApprovalCategories } from '../api/documentsApi'
 import DocumentsView from './DocumentsView.vue'
 
@@ -66,7 +67,7 @@ async function approve(path) {
   }
 }
 
-onMounted(() => { readDestinations(); loadCategories() })
+onMounted(() => { readDestinations(); if (sessionUser.value?.archiveAccess?.category) loadCategories() })
 </script>
 
 <template>
@@ -85,7 +86,10 @@ onMounted(() => { readDestinations(); loadCategories() })
             <p>پوشهٔ شمارهٔ پرسنلی را باز کنید، روی کارت PDF کلیک کنید و از پنجرهٔ پیش‌نمایش دسته‌بندی را انتخاب کنید.</p>
             <p v-if="categoriesLoading" role="status">در حال خواندن دسته‌بندی‌ها…</p>
             <p v-else-if="categoriesError" class="text-rose-300" role="alert">{{ categoriesError }}</p>
-            <p v-else-if="!approvalCategories.length" class="text-amber-300">ابتدا در <RouterLink :to="{ name: 'archive-categories' }" class="underline">تعریف دسته‌بندی</RouterLink> یک دسته‌بندی بسازید.</p>
+            <p v-else-if="!approvalCategories.length" class="text-amber-300">
+              هنوز دسته‌بندی‌ای برای ثبت PDF وجود ندارد.
+              <RouterLink v-if="sessionUser?.archiveCategoryAccess?.form === 2" :to="{ name: 'archive-categories' }" class="underline">تعریف دسته‌بندی</RouterLink>
+            </p>
           </div>
         </template>
         <template #file-actions="{ file, inPreview }">
@@ -96,7 +100,7 @@ onMounted(() => { readDestinations(); loadCategories() })
                   <option :value="undefined" disabled>انتخاب دسته‌بندی</option>
                   <option v-for="category in approvalCategories" :key="category.category_id" :value="category.category_id">{{ category.title }} — {{ category.code }}</option>
                 </select>
-                <button type="button" :disabled="loading || categoriesLoading || !selections[file.path] || !!approving || !archiveDestination" class="min-h-10 shrink-0 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium disabled:opacity-50" @click="approve(file.path)">{{ approving === file.path ? 'در حال ثبت…' : 'تأیید و ثبت' }}</button>
+                <button type="button" :disabled="!sessionUser?.archiveAccess?.approve || loading || categoriesLoading || !selections[file.path] || !!approving || !archiveDestination" class="min-h-10 shrink-0 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium disabled:opacity-50" @click="approve(file.path)">{{ approving === file.path ? 'در حال ثبت…' : 'تأیید و ثبت' }}</button>
               </div>
               <p v-if="categoriesLoading" role="status" class="text-slate-300">در حال خواندن دسته‌بندی‌ها…</p>
               <p v-else-if="categoriesError" class="text-rose-300" role="alert">{{ categoriesError }}</p>

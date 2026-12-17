@@ -1,4 +1,5 @@
 <script setup>
+import { sessionUser } from '../../../api/authApi'
 import { computed, ref, onMounted } from 'vue'
 import { archiveSettings } from '../api/documentsApi'
 const locations = ref([]), pdfLocations = ref([])
@@ -47,7 +48,7 @@ onMounted(() => sync())
           <option v-for="folder in pdfLocations" :key="folder" :value="folder">{{ folder }}</option>
         </select>
         <p v-if="!busy && !error && !pdfLocations.length" class="text-sm text-slate-300">پوشهٔ مجاز ذخیره PDF روی سرور پیدا نشد.</p>
-        <button :disabled="busy || !canSave" class="rounded-lg bg-violet-600 px-5 py-2 disabled:opacity-50">ذخیره تنظیمات</button>
+        <button v-if="sessionUser?.archiveAccess?.save" :disabled="busy || !canSave" class="rounded-lg bg-violet-600 px-5 py-2 disabled:opacity-50">ذخیره تنظیمات</button>
         <p v-if="message" role="status" class="text-emerald-300">{{ message }}</p>
         <p v-if="error" role="alert" class="text-rose-300">{{ error }}</p>
       </form>

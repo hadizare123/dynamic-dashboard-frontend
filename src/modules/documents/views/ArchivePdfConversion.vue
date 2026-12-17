@@ -1,4 +1,5 @@
 <script setup>
+import { sessionUser } from '../../../api/authApi'
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { archiveSettings, convertArchiveImage } from '../api/documentsApi'
@@ -211,7 +212,7 @@ onUnmounted(() => controller?.abort())
           <p v-if="ignored" role="status" class="text-sm text-amber-300">{{ formatCount(ignored) }} تصویر خارج از زیرپوشه‌های پرسنلی معتبر است و ارسال نمی‌شود.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button type="submit" :disabled="loading || running || scanning || !destination || !files.length" class="rounded-lg bg-violet-600 px-5 py-2 disabled:opacity-50">شروع تبدیل</button>
+          <button v-if="sessionUser?.archiveAccess?.convert" type="submit" :disabled="loading || running || scanning || !destination || !files.length" class="rounded-lg bg-violet-600 px-5 py-2 disabled:opacity-50">شروع تبدیل</button>
           <button v-if="running" type="button" :disabled="stopping" class="rounded-lg border border-white/20 px-5 py-2 disabled:opacity-50" @click="stopping = true">{{ stopping ? 'در حال توقف…' : 'توقف پس از فایل جاری' }}</button>
         </div>
 
