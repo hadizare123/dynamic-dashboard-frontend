@@ -14,6 +14,9 @@ const topUnits = [
 ]
 const units = ['توسعه','برنامه‌ریزی','پشتیبانی','کنترل کیفیت','امور اجرایی','تحلیل داده','هماهنگی','ارزیابی','آموزش','خدمات']
 const families = ['فراهانی','صالحی','پورمحمدی','نوری','بهنامی','امینی','آذری','رستگار','احمدی','کرمی','رضایی','عابدی','موسوی','کاویانی','یوسفی','مرادی','شمس','حیدری','زمانی','سلطانی','طالبی','امیری','شریفی']
+const givenNames = ['آیدا','باران','پریسا','ترانه','حدیث','دریا','رها','فرناز','گلناز','مانا','نگار','هستی','بهرام','پارسا','سامان','کیان','نوژن']
+const demoBranches = [0, 1, 2]
+const demoLeaves = [0, 1, 9]
 export const appointments = {}
 const nodeId = path => path ? `unit-${path}` : 'ceo'
 // A small, intentionally mixed branch: post → unit → unit → post → post.
@@ -25,7 +28,24 @@ const mixedNodes = {
   '2000': { kind: 'post', title: 'کارشناس شبکه سازمانی', children: [] },
 }
 function childPaths(path) {
-  return mixedNodes[path]?.children ?? (path.length < 4 ? units.map((_, i) => path + i) : [])
+  const indexes = path.length === 0 ? units.map((_, i) => i)
+    : path.length === 3 ? demoLeaves : path.length < 3 ? demoBranches : []
+  return mixedNodes[path]?.children ?? indexes.map(i => path + i)
+}
+function demoName(path) {
+  const [division, department, group, leaf] = [...path].map(Number)
+  const ordinal = path.length === 2 ? division * 3 + department
+    : path.length === 3 ? 30 + division * 9 + department * 3 + group
+    : 120 + division * 27 + department * 9 + group * 3 + demoLeaves.indexOf(leaf)
+  return `${givenNames[Math.floor(ordinal / families.length)]} ${families[ordinal % families.length]}`
+}
+function demoTitle(path, role) {
+  if (path.length < 2) return role
+  const [division, ...topics] = [...path].map(Number)
+  const topic = units[topics.at(-1)]
+  const base = `${['','','مدیر','سرپرست','کارشناس'][path.length]} ${topic}`
+  if (path === '000' || path === '0009') return base
+  return `${base} (${[...topics.slice(0, -1).reverse().map(i => units[i]), topUnits[division]].join('، ')})`
 }
 function nearestUnit(path) {
   for (let length = path.length; length > 0; length--) {
@@ -38,11 +58,11 @@ function describe(path) {
   const id = nodeId(path), sample = mixedNodes[path]
   if (sample?.kind === 'unit') return { id, kind: 'unit', title: sample.title, unitName: sample.title }
   const [leader, role, palette] = leaders[level === 0 ? 0 : level === 1 ? index + 1 : 1 + (code * 7 + Math.floor(code / 10)) % 10]
-  const name = level < 2 ? leader : `${leader.split(' ')[0]} ${families[code % families.length]}`
-  const title = sample?.title ?? (level < 2 ? role : `${['','','مدیر','سرپرست','کارشناس'][level]} ${units[index]}`)
+  const name = level < 2 ? leader : demoName(path)
+  const title = sample?.title ?? demoTitle(path, role)
   const unitName = nearestUnit(path) ?? (level === 0 ? 'حوزه مدیریت عامل' : level === 1 ? topUnits[index]
     : level === 2 ? `اداره ${units[index]}` : `گروه ${units[Number(path[2])]}`)
-  return { id, kind: 'post', name, title, unitName, palette, staffId: String(1100 + code), extension: String(3100 + code) }
+  return { id, kind: 'post', name, title, unitName, palette, staffId: String((level < 2 ? 1100 : 10000) + code), extension: String(3100 + code) }
 }
 const additionalAppointments = {
   '0': [
@@ -103,7 +123,7 @@ export function searchPeople(query, limit = 8) {
   // Index small text records without instantiating the tree or opening branches.
   searchIndex ??= Array.from(records())
   const ranked = Array.from({ length: 7 }, () => [])
-  let count = 0
+  const counts = Array(ranked.length).fill(0)
   for (const person of searchIndex) {
     const { keys } = person
     const [nameKey, titleKey, unitKey] = keys
@@ -112,12 +132,17 @@ export function searchPeople(query, limit = 8) {
       : nameKey.includes(key) ? 4 : titleKey.includes(key) || unitKey.includes(key) ? 5
       : terms.length > 1 && terms.every(term => keys.some(field => field.includes(term))) ? 6 : -1
     if (rank < 0) continue
-    count++
+    counts[rank]++
     if (ranked[rank].length < limit) ranked[rank].push(person)
   }
-  const matches = ranked.flat().slice(0, limit).map(({ keys: _keys, ...person }) => ({
+  // An exact name, post title, or unit name excludes broader matches.
+  const hasExact = counts[0] + counts[1] > 0
+  const groups = hasExact ? ranked.slice(0, 2) : ranked
+  const count = (hasExact ? counts.slice(0, 2) : counts).reduce((sum, n) => sum + n, 0)
+  const matches = groups.flat().slice(0, limit).map(({ keys: _keys, ...person }) => ({
     ...person,
     trail: Array.from({ length: person.path.length + 1 }, (_, i) => nodeId(person.path.slice(0, i))),
+    branchName: Array.from({ length: person.path.length }, (_, i) => describe(person.path.slice(0, i)).title).join(' / '),
   }))
   return { count, matches }
 }

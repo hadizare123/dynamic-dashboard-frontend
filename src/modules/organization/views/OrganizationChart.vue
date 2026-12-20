@@ -319,6 +319,7 @@ onUnmounted(() => {
               :on-path="trail.has(item.node.id)" :search-target="targetId === item.node.id" />
           </ul>
           <div v-if="targetCard" class="org-search-card-halo" aria-hidden="true"
+            :class="{ 'halo-with-switch': targetCard.node.hasChildren ?? !!targetCard.node.children?.length, 'halo-unit': targetCard.node.kind === 'unit' }"
             :data-highlight-for="targetCard.node.id"
             :style="{ left: `${targetCard.x}px`, top: `${targetCard.y}px`, '--halo-inverse-zoom': 1 / scale }" />
         </div>
@@ -404,19 +405,22 @@ onUnmounted(() => {
 .search-result small { font-size:12px; color:#c3d7eb; }
 .unit-result .unit-result-label { color:#ffdd93; }
 .highlighted-path { stroke:#58b9ff; filter:drop-shadow(0 0 4px #2196ff9c); }
-/* Draw above the cards so the search marker does not depend on a card's scoped CSS. */
+/* Keep the halo behind the controls and leave a gap around the branch switch. */
 .org-search-card-halo {
-  position:absolute; z-index:3; pointer-events:none; box-sizing:border-box;
+  position:absolute; z-index:1; pointer-events:none; box-sizing:border-box;
   width:246px; height:82px; border-radius:15px;
   box-shadow:0 0 0 calc(3px * var(--halo-inverse-zoom)) #70d0ff,
     0 0 calc(15px * var(--halo-inverse-zoom)) calc(6px * var(--halo-inverse-zoom)) #259affbf,
     inset 0 0 0 calc(1px * var(--halo-inverse-zoom)) #58b9ff;
 }
+.org-search-card-halo.halo-unit { border-radius:7px; }
+.org-search-card-halo.halo-with-switch { mask-image:radial-gradient(circle at 50% 100%, transparent 17px, #000 19px); }
 @media (prefers-reduced-motion:no-preference) {
   .org-search-card-halo { transition:left .38s ease,top .38s ease; }
 }
 @container (max-width:625px) { .org-search { order:1; flex-basis:100%; } }
 .wires,.cards { position:absolute; inset:0; padding:0; margin:0; }
+.cards { z-index:2; }
 .wires { pointer-events:none; }
 .dismiss { font-family:inherit; cursor:pointer; min-width:36px; height:36px; padding:0; border:0; }
 .stage { flex:1 1 0%; min-height:0; position:relative; z-index:0; overflow:clip; touch-action:none; user-select:none; cursor:grab; background:radial-gradient(#b2cee518 1px,transparent 1px) 0 0 / 22px 22px, radial-gradient(ellipse at top,#203c55,#101f34 80%); }
