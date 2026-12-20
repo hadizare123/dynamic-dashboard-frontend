@@ -243,7 +243,7 @@ onMounted(load)
             </div>
           </fieldset>
           <div class="flex gap-3">
-            <button type="submit" :disabled="busy || !(editing === null ? canCreate : canUpdate)" class="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">{{ saving ? 'در حال ذخیره…' : editing === null ? 'ثبت دسته‌بندی' : 'ذخیرهٔ تغییرات' }}</button>
+            <button data-action="create" type="submit" :disabled="busy || !(editing === null ? canCreate : canUpdate)" class="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">{{ saving ? 'در حال ذخیره…' : editing === null ? 'ثبت دسته‌بندی' : 'ذخیرهٔ تغییرات' }}</button>
             <button type="button" :disabled="busy" class="rounded-xl border border-white/15 px-5 py-2 text-sm hover:bg-white/5 disabled:opacity-50" @click="resetForm">انصراف</button>
           </div>
         </form>
@@ -260,8 +260,8 @@ onMounted(load)
         </h2>
         <div v-show="listOpen" id="category-list" class="space-y-4 border-t border-white/10 px-5 pb-6 pt-5 sm:px-8">
           <div class="flex flex-wrap items-center gap-2">
-            <button v-if="level('update')" type="button" :disabled="busy || !selectedRow || !canUpdate" aria-controls="category-form" class="rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-2 text-sm text-sky-200 hover:bg-sky-500/20 disabled:opacity-50" @click="startEdit">ویرایش</button>
-            <button v-if="level('delete')" type="button" :disabled="busy || !selectedRow || !writable('delete')" class="rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200 hover:bg-rose-500/20 disabled:opacity-50" @click="openDelete">حذف</button>
+            <button data-action="edit" v-if="level('update')" type="button" :disabled="busy || !selectedRow || !canUpdate" aria-controls="category-form" class="rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-2 text-sm text-sky-200 hover:bg-sky-500/20 disabled:opacity-50" @click="startEdit">ویرایش</button>
+            <button data-action="delete" v-if="level('delete')" type="button" :disabled="busy || !selectedRow || !writable('delete')" class="rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200 hover:bg-rose-500/20 disabled:opacity-50" @click="openDelete">حذف</button>
             <button v-if="level('reload')" type="button" :disabled="busy || !writable('reload')" class="ms-auto rounded-lg border border-white/15 px-3 py-2 text-sm hover:bg-white/5 disabled:opacity-50" @click="load(true)">بازخوانی</button>
           </div>
           <p v-if="categories.length" id="category-selection" class="break-words text-sm text-gray-300" aria-live="polite">

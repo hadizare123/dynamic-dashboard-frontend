@@ -6,12 +6,12 @@ const insertionDate = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 })
 
-export function useArchive({ pdf = false } = {}) {
+export function useArchive({ pdf = false, canOpen = ref(false), canSearch = ref(false), canFindPersonnel = ref(false), canFilterKind = ref(false), canSeeFiles = ref(false) } = {}) {
 const personnelSearch = ref(''), treePage = ref(1), treePages = ref(1), total = ref(0), treeVersion = ref(0)
 let requestId = 0, searchTimer
 const submitted = ref('')
 function findPersonnel() {
-  if (pdf) return
+  if (pdf || !canFindPersonnel.value) return
   submitted.value = personnelSearch.value.trim()
   search.value = ''
   kind.value = 'all'
@@ -19,28 +19,32 @@ function findPersonnel() {
 }
 const nodes = ref([]), search = ref(''), kind = ref('all'), selected = ref(null)
 const loading = ref(false), error = ref(''), demo = ref(false), viewer = ref(null), activeFile = ref(null), failed = ref({}), page = ref(1)
+const previewReady = ref(false)
+let previewRequest = 0
 const normalize = text => String(text).toLowerCase().replace(/[۰-۹]/g, c => String(c.charCodeAt(0)-1776)).replaceAll('ي','ی').replaceAll('ك','ک')
-const needle = computed(() => normalize(search.value.trim()))
+const needle = computed(() => pdf || canSearch.value ? normalize(search.value.trim()) : '')
+const effectiveKind = computed(() => pdf || canFilterKind.value ? kind.value : 'all')
 function matches(node) {
   const fields = [node.name, node.category?.title, node.personnel_number, node.tag_code, node.user_id, node.insertedLabel]
   if (pdf) fields.push(node.path)
   return (!needle.value || fields.some(value => value != null && normalize(value).includes(needle.value))) &&
-    (kind.value === 'all' || (kind.value === 'pdf' ? node.extension === 'pdf' : node.extension !== 'pdf'))
+    (effectiveKind.value === 'all' || (effectiveKind.value === 'pdf' ? node.extension === 'pdf' : node.extension !== 'pdf'))
 }
 function filterTree(items) { return items.flatMap(node => {
   if (node.kind === 'file') return matches(node) ? [node] : []
   if (node.loaded === false) return [node]
   const children = filterTree(node.children)
-  return children.length || (!pdf && !needle.value && kind.value === 'all') ? [{...node, children}] : []
+  return children.length || (!pdf && !needle.value && effectiveKind.value === 'all') ? [{...node, children}] : []
 }) }
-const filteredTree = computed(() => filterTree(nodes.value))
+const filteredTree = computed(() => filterTree(nodes.value).map(node => !pdf && !canSeeFiles.value ? {...node, children: []} : node))
 function flatten(items) { return items.flatMap(node => node.kind === 'file' ? [node] : flatten(node.children)) }
-const files = computed(() => flatten(nodes.value).filter(node => matches(node) && (!selected.value || node.path.startsWith(selected.value.path + '/'))))
+const files = computed(() => !pdf && !canSeeFiles.value ? [] : flatten(nodes.value).filter(node => matches(node) && (!selected.value || node.path.startsWith(selected.value.path + '/'))))
 watch([search, kind, selected], () => { page.value = 1 })
 const pages = computed(() => Math.max(1, Math.ceil(files.value.length/48)))
 watch(pages, count => { page.value = Math.min(page.value, count) })
 const visible = computed(() => files.value.slice((page.value-1)*48,page.value*48))
 const url = (file, type) => documentUrl(file, type, pdf)
+const isPdfFile = file => pdf || file.extension?.toLowerCase() === 'pdf' || /\.pdf$/i.test(file.name || '')
 async function load(targetPage = treePage.value) {
   const id = ++requestId
   if (!pdf) {
@@ -50,7 +54,7 @@ async function load(targetPage = treePage.value) {
     treePages.value = 1
     loading.value = false
     error.value = ''
-    if (!submitted.value) return
+    if (!canFindPersonnel.value || !submitted.value) return
   }
   if (typeof targetPage !== 'number') targetPage = treePage.value
   loading.value = true; error.value = ''
@@ -94,12 +98,21 @@ function hideFile(path) {
   removeNode(path)
 }
 async function openFile(file) {
+  if (!pdf && !canOpen.value) return
+  const id = ++previewRequest
+  previewReady.value = false
   activeFile.value = file
   await nextTick()
-  if (viewer.value && !viewer.value.open) viewer.value.showModal()
+  const dialog = viewer.value
+  if (id !== previewRequest || !dialog || (!pdf && !canOpen.value)) return
+  if (!dialog.open) dialog.showModal()
+  // The shared PDF viewer measures its own layout and paints off-screen.
+  // Don't leave PDFs behind a frame callback that may not run promptly.
+  if (!isPdfFile(file)) await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  if (id === previewRequest && dialog.open && (pdf || canOpen.value)) previewReady.value = true
 }
 async function expand(node) {
-  if (node.loaded !== false || node.loading) return
+  if ((!pdf && !canSeeFiles.value) || node.loaded !== false || node.loading) return
   const id = requestId
   node.loading = true; error.value = ''
   try {
@@ -121,9 +134,31 @@ if (pdf) watch(personnelSearch, () => {
   ++requestId; clearTimeout(searchTimer)
   searchTimer = setTimeout(() => load(1), 300)
 })
-onUnmounted(() => { clearTimeout(searchTimer); ++requestId })
-function close() { viewer.value.close(); activeFile.value = null }
+onUnmounted(() => { clearTimeout(searchTimer); ++requestId; ++previewRequest })
+function close() {
+  ++previewRequest
+  previewReady.value = false
+  viewer.value?.close()
+  activeFile.value = null
+}
 if (pdf) onMounted(load)
+else {
+  watch(canOpen, allowed => { if (!allowed && activeFile.value) close() })
+  watch(canSearch, allowed => { if (!allowed) search.value = '' })
+  watch(canFilterKind, allowed => { if (!allowed) kind.value = 'all' })
+  watch(canSeeFiles, (allowed) => {
+    close()
+    if (submitted.value) void load(1)
+  })
+  watch(canFindPersonnel, allowed => {
+    if (allowed) return
+    personnelSearch.value = ''
+    submitted.value = ''
+    search.value = ''
+    close()
+    void load(1) // Clears results and invalidates any pending requests.
+  })
+}
 
-return { submitted, findPersonnel, personnelSearch, treePage, treePages, total, treeVersion, expand, openFile, nodes, search, kind, selected, loading, error, demo, viewer, activeFile, failed, page, needle, filteredTree, files, pages, visible, url, load, choose, close, hideFile }
+return { submitted, findPersonnel, personnelSearch, treePage, treePages, total, treeVersion, expand, openFile, nodes, search, kind, selected, loading, error, demo, viewer, activeFile, previewReady, failed, page, needle, filteredTree, files, pages, visible, url, isPdfFile, load, choose, close, hideFile }
 }

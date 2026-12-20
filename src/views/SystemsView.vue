@@ -3,10 +3,11 @@ import ThemeSettings from '../components/ThemeSettings.vue'
 import './accessSettings.css'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { logout, sessionUser } from '../api/authApi'
+import { canManage, canOpen, logout, sessionUser } from '../api/authApi'
 const router = useRouter()
 const route = useRoute()
-const canDashboard = computed(() => sessionUser.value?.allowedSystems?.includes('dashboard'))
+const isChartRoute = computed(() => route.name === 'portal-organization-chart')
+const canDashboard = computed(() => canOpen('dashboard.view'))
 const canArchive = computed(() => sessionUser.value?.allowedSystems?.includes('archive'))
 const menuCollapsed = ref(window.matchMedia('(max-width: 767px)').matches)
 const settingsOpen = ref(false)
@@ -15,11 +16,17 @@ const previews = [
   { name: 'portal-organization-chart', title: 'چارت سازمانی', icon: 'M9 2h6v5H9zM2 17h6v5H2zm14 0h6v5h-6zM12 7v5m-7 5v-5h14v5', description: 'نمای کلی ساختار واحدها و ارتباط آن‌ها در سازمان.', tone: 'organization' },
   { name: 'portal-evaluation', title: 'ارزشیابی', icon: 'M8 4H5a1 1 0 0 0-1 1v15h16V5a1 1 0 0 0-1-1h-3M9 3h6v4H9zm-1 10 3 3 5-5', description: 'نمای نمونهٔ شاخص‌ها و جمع‌بندی ارزشیابی عملکرد.', tone: 'evaluation' },
 ]
-const settingsLinks = [
-  { name: 'portal-users', label: 'مدیریت کاربران' },
-  { name: 'portal-roles', label: 'تعریف نقش' },
-  { name: 'portal-permissions', label: 'مجوزهای نقش‌ها' },
-]
+const visiblePreviews = computed(() => previews.filter(({ name }) => canOpen({
+  'portal-personnel': 'portal.personnel',
+  'portal-organization-chart': 'portal.organization_chart',
+  'portal-evaluation': 'portal.evaluation',
+}[name])))
+const settingsLinks = computed(() => [
+  { name: 'portal-users', label: 'مدیریت کاربران', code: 'users' },
+  { name: 'portal-roles', label: 'تعریف نقش', code: 'roles' },
+  { name: 'portal-permissions', label: 'مجوزهای نقش‌ها', code: 'permissions' },
+  { name: 'portal-record-groups', label: 'گروه رکوردها', code: 'record_groups' },
+].filter(({ code }) => canManage(`portal.settings.${code}`)))
 watch(() => route.name, () => {
   if (!route.meta.portalSettings) return
   settingsOpen.value = true
@@ -42,7 +49,7 @@ async function signOut() {
 </script>
 
 <template>
-  <div class="portal flex min-h-screen text-slate-100" dir="rtl">
+  <div class="portal flex min-h-screen text-slate-100" :class="{ 'portal--chart': isChartRoute }" dir="rtl">
     <aside class="systems-menu" :class="{ collapsed: menuCollapsed }" aria-label="منوی درگاه سامانه‌ها">
       <header class="menu-header">
         <strong v-if="!menuCollapsed" class="portal-title">درگاه سامانه‌ها</strong>
@@ -61,7 +68,7 @@ async function signOut() {
         <RouterLink v-if="canArchive" to="/documents" class="menu-link" title="بایگانی اسناد" aria-label="بایگانی اسناد">
           <span aria-hidden="true">▱</span><span v-if="!menuCollapsed">بایگانی اسناد</span>
         </RouterLink>
-        <RouterLink v-for="preview in previews" :key="preview.name" :to="{ name: preview.name }" class="menu-link" exact-active-class="active" :title="preview.title" :aria-label="preview.title">
+        <RouterLink v-for="preview in visiblePreviews" :key="preview.name" :to="{ name: preview.name }" class="menu-link" exact-active-class="active" :title="preview.title" :aria-label="preview.title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true"><path :d="preview.icon" /></svg>
           <span v-if="!menuCollapsed">{{ preview.title }}</span>
         </RouterLink>
@@ -74,13 +81,13 @@ async function signOut() {
         <span v-if="!menuCollapsed" class="settings-arrow" aria-hidden="true">{{ settingsOpen ? '▲' : '▼' }}</span>
       </button>
       <div id="systems-settings" v-show="!menuCollapsed && settingsOpen">
-        <div v-if="sessionUser?.isAdmin" class="settings-links">
+        <div v-if="settingsLinks.length" class="settings-links">
           <RouterLink v-for="link in settingsLinks" :key="link.name" :to="{ name: link.name }" class="menu-link" exact-active-class="active">{{ link.label }}</RouterLink>
         </div>
         <ThemeSettings />
       </div>
     </aside>
-    <div class="mx-auto min-w-0 w-full max-w-6xl px-5 py-8 sm:px-10">
+    <div class="min-w-0" :class="isChartRoute ? 'chart-content' : 'mx-auto w-full max-w-6xl px-5 py-8 sm:px-10'">
       <header class="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
         <div class="flex items-center gap-3"><span class="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-500/20 text-2xl text-indigo-300" aria-hidden="true">▦</span><span class="portal-title text-lg font-bold">درگاه سامانه‌ها</span></div>
         <div class="flex items-center gap-4 text-sm"><span class="text-slate-400">{{ sessionUser?.username }}</span><button type="button" :disabled="busy" @click="signOut" class="rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-2 text-rose-200 hover:bg-rose-500/20 disabled:opacity-50">{{ busy ? 'در حال خروج…' : 'خروج از حساب' }}</button></div>
@@ -89,7 +96,7 @@ async function signOut() {
       <RouterView v-if="route.meta.portalSettings || route.meta.portalPreview" />
       <section v-else class="selection-page py-8 sm:py-10">
         <p v-if="route.query.denied === '1'" role="alert" class="text-amber-300">نقش‌های شما مجوز ورود به سامانهٔ درخواستی را ندارند.</p>
-        <p v-if="!canDashboard && !canArchive" class="mt-4 text-slate-300">برای حساب شما دسترسی به داشبورد و بایگانی تعریف نشده است. پیش‌نمایش‌های زیر فقط نمایشی‌اند.</p>
+        <p v-if="!canDashboard && !canArchive" class="mt-4 text-slate-300">برای حساب شما دسترسی به داشبورد و بایگانی تعریف نشده است.</p>
         <div class="system-grid">
           <router-link v-if="canDashboard" to="/main" class="system-card border border-blue-400/20 bg-blue-400/5 hover:border-blue-400/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400">
             <div class="system-card-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-blue-300" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 16v-4m5 4V7m5 9v-6"/></svg><span class="rounded-full bg-emerald-500/10 px-3 py-1 text-xs text-emerald-300">فعال</span></div>
@@ -103,7 +110,7 @@ async function signOut() {
             <p>مرور پرونده‌ها، جست‌وجوی اسناد و مشاهدهٔ تصاویر و فایل‌های PDF.</p>
             <span class="system-card-link text-violet-300"><span>ورود به بایگانی اسناد</span><span aria-hidden="true">←</span></span>
           </router-link>
-          <RouterLink v-for="preview in previews" :key="preview.name" :to="{ name: preview.name }"
+          <RouterLink v-for="preview in visiblePreviews" :key="preview.name" :to="{ name: preview.name }"
             :class="`preview-card--${preview.tone}`" class="system-card preview-card border">
             <div class="system-card-top">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="preview.icon" /></svg>
@@ -120,6 +127,10 @@ async function signOut() {
 </template>
 
 <style scoped>
+.portal--chart { display: flex; height: 100vh; height: 100dvh; min-height: 0; }
+.chart-content { flex: 1 1 0%; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.chart-content > header { flex: none; padding: .75rem clamp(.625rem, 1.6vw, 1.5rem); }
+.chart-content > [role='alert'] { flex: none; margin-inline: 1rem; }
 .portal-title { color: #8796b0; }
 .selection-page { container: system-selection / inline-size; }
 .system-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; margin-top: 1.4rem; }

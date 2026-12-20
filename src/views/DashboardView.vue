@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { fetchDashboard } from '../api/dashboardApi'
-import { sessionUser } from '../api/authApi'
+import { canManage } from '../api/authApi'
 import DashboardGrid from '../components/dashboard/DashboardGrid.vue'
 
 const route = useRoute()
@@ -273,8 +273,8 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
-              <router-link
-                v-if="sessionUser?.isAdmin && dashboardMeta.layoutType === 'ADVANCED'"
+              <router-link data-action="edit"
+                v-if="canManage('dashboard.design') && dashboardMeta.layoutType === 'ADVANCED'"
                 :to="{ path: '/admin/dashboard-design', query: { dashboard: dashboardMeta.dashboardId } }"
                 class="inline-flex items-center justify-center rounded-2xl border border-blue-400/40 bg-blue-500/15 px-4 py-3 text-sm font-semibold text-blue-200 hover:bg-blue-500/25"
               >

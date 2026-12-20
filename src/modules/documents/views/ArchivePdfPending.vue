@@ -100,7 +100,7 @@ onMounted(() => { readDestinations(); if (sessionUser.value?.archiveAccess?.cate
                   <option :value="undefined" disabled>انتخاب دسته‌بندی</option>
                   <option v-for="category in approvalCategories" :key="category.category_id" :value="category.category_id">{{ category.title }} — {{ category.code }}</option>
                 </select>
-                <button type="button" :disabled="!sessionUser?.archiveAccess?.approve || loading || categoriesLoading || !selections[file.path] || !!approving || !archiveDestination" class="min-h-10 shrink-0 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium disabled:opacity-50" @click="approve(file.path)">{{ approving === file.path ? 'در حال ثبت…' : 'تأیید و ثبت' }}</button>
+                <button data-action="create" type="button" :disabled="!sessionUser?.archiveAccess?.approve || loading || categoriesLoading || !selections[file.path] || !!approving || !archiveDestination" class="min-h-10 shrink-0 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium disabled:opacity-50" @click="approve(file.path)">{{ approving === file.path ? 'در حال ثبت…' : 'تأیید و ثبت' }}</button>
               </div>
               <p v-if="categoriesLoading" role="status" class="text-slate-300">در حال خواندن دسته‌بندی‌ها…</p>
               <p v-else-if="categoriesError" class="text-rose-300" role="alert">{{ categoriesError }}</p>

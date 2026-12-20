@@ -144,7 +144,7 @@ async function save() {
             {{ busy ? 'در حال پردازش…' : dirty ? 'تغییرات ذخیره نشده' : dashboard ? 'ذخیره شده' : 'طرح جدید' }}
           </span>
           <router-link v-if="dashboard" :to="'/dashboard/' + dashboard" target="_blank" rel="noopener" class="preview-link" title="نمایش آخرین نسخهٔ ذخیره‌شده">مشاهده داشبورد ↗</router-link>
-          <button type="button" class="save-button" :disabled="busy || !title.trim() || (!dirty && !!dashboard)" @click="save">
+          <button data-action="create" type="button" class="save-button" :disabled="busy || !title.trim() || (!dirty && !!dashboard)" @click="save">
             {{ busy ? 'لطفاً صبر کنید…' : dashboard ? 'ذخیره تغییرات' : 'ایجاد داشبورد' }}
           </button>
         </div>
@@ -157,7 +157,7 @@ async function save() {
             <option v-for="item in designs" :key="item.dashboard_id" :value="item.dashboard_id">{{ item.title }}</option>
           </select>
         </label>
-        <button type="button" class="new-button" :disabled="busy" @click="requestSwitch(null)">＋ داشبورد جدید</button>
+        <button data-action="create" type="button" class="new-button" :disabled="busy" @click="requestSwitch(null)">＋ داشبورد جدید</button>
         <label class="header-field title-field">
           <span>نام داشبورد <span class="text-rose-300">*</span></span>
           <input v-model="title" :disabled="busy" maxlength="100" placeholder="مثلاً: گزارش فروش ماهانه" required />
@@ -169,7 +169,7 @@ async function save() {
     <fieldset :disabled="busy" class="space-y-4">
       <p>یک ویجت را انتخاب کنید و روی شبکه از یک گوشه تا گوشهٔ دیگر بکشید؛ یا ویجت را مستقیماً روی شبکه رها کنید.</p>
       <div class="flex flex-wrap items-center gap-3">
-        <button :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">＋ افزودن ویجت</button>
+        <button data-action="create" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">＋ افزودن ویجت</button>
         <span>{{ tiles.length }} ویجت روی بوم · شبکهٔ ۱۲ ستونه</span>
         <span v-if="selected" role="status" class="text-sky-300">انتخاب: {{ name(selected) }} — محدوده را روی بوم بکشید.</span>
         <button v-if="selected" @click="selected = null; start = end = null">لغو انتخاب</button>
@@ -194,7 +194,7 @@ async function save() {
           </button>
         </div>
         <p v-if="!filteredPool.length" class="py-4 text-gray-400">ویجتی با این مشخصات برای افزودن موجود نیست.</p>
-        <router-link to="/admin/widget-settings" class="inline-block mt-3 text-sky-300">ساخت ویجت جدید ←</router-link>
+        <router-link data-action="create" to="/admin/widget-settings" class="inline-block mt-3 text-sky-300">ساخت ویجت جدید ←</router-link>
       </div>
       <div class="board" dir="ltr" :style="{gridTemplateRows:'repeat(' + rowCount + ', 48px)'}"
         @pointerdown="begin" @pointermove="start && (end = cell($event))" @pointerup="finish" @pointercancel="start = end = null"
@@ -204,11 +204,11 @@ async function save() {
           <span class="text-xs text-gray-400"> · {{ tile.width }} × {{ tile.height }}</span>
           <WidgetThumbnail :widget="widgetById(tile.id)" />
           <button @pointerdown.stop @click="selected = tile.id">تغییر محدوده</button>
-          <button @pointerdown.stop @click="tiles = tiles.filter(item => item.id !== tile.id); selected = null">حذف از داشبورد</button>
+          <button data-action="delete" @pointerdown.stop @click="tiles = tiles.filter(item => item.id !== tile.id); selected = null">حذف از داشبورد</button>
         </article>
         <div v-if="rectangle" class="preview" :style="position(rectangle)"></div>
       </div>
-      <button @click="extraRows += 4">افزودن ردیف به بوم</button>
+      <button data-action="create" @click="extraRows += 4">افزودن ردیف به بوم</button>
     </fieldset>
     <dialog ref="switchDialog" class="switch-dialog">
       <h2 class="font-bold text-lg">تغییرات ذخیره نشده دارید</h2>

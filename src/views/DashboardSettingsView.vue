@@ -418,7 +418,7 @@ onMounted(load_data)
                   نام را بدون دونقطه وارد کنید. نمونهٔ استفاده در SQL:
                   <code dir="ltr" class="inline-block text-emerald-200">CAST(:from_date AS date)</code>
                 </p>
-                <button
+                <button data-action="create"
                   type="button"
                   class="rounded-lg border border-emerald-400/30 px-3 py-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-500/10 disabled:opacity-50"
                   @click="add_parameter"
@@ -447,7 +447,7 @@ onMounted(load_data)
                     <input v-model="parameter.required" type="checkbox" class="h-4 w-4 accent-emerald-500" />
                     ورود تاریخ اجباری است
                   </label>
-                  <button
+                  <button data-action="delete"
                     type="button"
                     :aria-label="`حذف پارامتر ردیف ${index + 1}`"
                     class="rounded-lg px-3 py-2 text-sm text-rose-200 hover:bg-rose-500/10 disabled:opacity-50"
@@ -465,7 +465,7 @@ onMounted(load_data)
             </label>
 
             <div class="flex flex-wrap gap-3">
-              <button
+              <button data-action="create"
                 type="submit"
                 :disabled="saving || deleting"
                 class="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300/60 disabled:cursor-not-allowed disabled:opacity-50"
@@ -482,7 +482,7 @@ onMounted(load_data)
               >
                 لغو ویرایش
               </button>
-              <button
+              <button data-action="delete"
                 v-if="is_editing"
                 type="button"
                 :disabled="saving || deleting"
@@ -524,7 +524,7 @@ onMounted(load_data)
             </div>
 
             <div class="flex items-center gap-2">
-            <button
+            <button data-action="edit"
               type="button"
               class="rounded-lg border border-sky-400/30 bg-sky-500/10 px-4 py-2 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20"
               @click="start_edit(query)"
@@ -532,7 +532,7 @@ onMounted(load_data)
             >
               ویرایش
             </button>
-            <button
+            <button data-action="delete"
               type="button"
               :disabled="saving || deleting"
               @click="open_delete_dialog(query)"
@@ -577,7 +577,7 @@ onMounted(load_data)
         <p v-if="delete_error" role="alert" class="mt-4 rounded-xl border border-rose-400/20 bg-rose-500/10 px-4 py-3 text-sm leading-6 text-rose-300">{{ delete_error }}</p>
         <div class="mt-7 flex gap-3 border-t border-white/10 pt-5">
           <button type="button" autofocus :disabled="deleting" @click="close_delete_dialog" class="modal-action flex-1 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50">انصراف</button>
-          <button type="button" :disabled="deleting" @click="confirm_delete_query" class="modal-action flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-rose-500 disabled:cursor-wait disabled:opacity-60">
+          <button data-action="delete" type="button" :disabled="deleting" @click="confirm_delete_query" class="modal-action flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-rose-500 disabled:cursor-wait disabled:opacity-60">
             <svg v-if="deleting" aria-hidden="true" class="h-4 w-4 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity="0.25" /><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round" /></svg>
             {{ deleting ? 'در حال حذف...' : 'حذف کوئری' }}
           </button>

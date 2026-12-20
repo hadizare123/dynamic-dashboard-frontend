@@ -97,7 +97,7 @@ async function save() {
           <label>تکرار رمز<input v-model="form.confirm" type="password" :required="!!form.password" autocomplete="new-password" /></label>
           <label class="toggle"><input v-model="form.isActive" type="checkbox" :disabled="editing === actor?.userId" />حساب فعال</label>
           <p v-if="editing && form.password" class="hint">با تغییر رمز، ورود دوباره لازم می‌شود.</p>
-          <div class="actions"><button class="primary" :disabled="saving || rolesBusy">{{ saving ? 'در حال ذخیره…' : editing ? 'ذخیره تغییرات' : 'ساخت کاربر' }}</button>
+          <div class="actions"><button data-action="create" class="primary" :disabled="saving || rolesBusy">{{ saving ? 'در حال ذخیره…' : editing ? 'ذخیره تغییرات' : 'ساخت کاربر' }}</button>
             <button v-if="editing" type="button" @click="cancelEdit">انصراف</button></div>
         </fieldset>
       </form>
@@ -120,7 +120,7 @@ async function save() {
                 <small>{{ user.isAdmin ? 'مدیر سامانه' : 'کاربر' }} {{ user.userId === actor?.userId ? '· شما' : '' }}</small>
               </div>
               <span class="badge" :class="{ inactive: !user.isActive }">{{ user.isActive ? 'فعال' : 'غیرفعال' }}</span>
-              <button type="button" :disabled="controlsLocked || rolesBusy" @click.stop="edit(user, $event)">ویرایش</button>
+              <button data-action="edit" type="button" :disabled="controlsLocked || rolesBusy" @click.stop="edit(user, $event)">ویرایش</button>
             </article>
           </div>
           <nav v-if="userPageCount > 1" class="user-pagination" aria-label="صفحه‌بندی کاربران">

@@ -2,6 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
+:root [data-action="create"] {
+  @apply bg-emerald-600 border-emerald-600 text-white !important;
+}
+:root [data-action="create"]:not(:disabled):hover {
+  @apply bg-emerald-500 border-emerald-500 !important;
+}
+:root [data-action="edit"] {
+  @apply border border-sky-400/30 bg-sky-500/10 text-sky-200 !important;
+}
+:root [data-action="edit"]:not(:disabled):hover {
+  @apply bg-sky-500/20 !important;
+}
+:root [data-action="delete"] {
+  @apply border border-rose-400/30 bg-rose-500/10 text-rose-200 !important;
+}
+:root [data-action="delete"]:not(:disabled):hover {
+  @apply bg-rose-500/20 !important;
+}
+:root[data-theme="light"] .systems-shell [data-action="edit"] { color: #075985 !important; }
+:root[data-theme="light"] .systems-shell [data-action="delete"] { color: #9f1239 !important; }
+:root[data-theme="light"] .app-shell:not(.systems-shell) [data-action="create"] {
+  filter: invert(1) hue-rotate(180deg);
+}
+
 /* ==========================================================================
    فونت وزیرمتن (آفلاین)
    ========================================================================== */

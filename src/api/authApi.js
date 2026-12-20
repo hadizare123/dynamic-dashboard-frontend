@@ -3,6 +3,10 @@ import { ref } from 'vue'
 const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
 
 export const sessionUser = ref(null)
+export const resourceLevel = code => sessionUser.value?.resourceAccess?.[code] ?? 0
+export const canOpen = code => resourceLevel(code) === 2
+export const isAdministrator = () => Boolean(sessionUser.value?.isAdmin)
+export const canManage = code => isAdministrator() && canOpen(code)
 
 export async function apiFetch(path, options = {}) {
   const headers = new Headers(options.headers)

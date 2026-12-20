@@ -135,7 +135,7 @@ onMounted(load)
           <small id="role-code-hint">با حرف کوچک انگلیسی شروع شود. حروف کوچک انگلیسی، رقم، خط تیره و زیرخط مجازند.</small>
           <label>توضیحات (اختیاری)<textarea v-model.trim="form.description" maxlength="500" rows="3" dir="auto" /></label>
           <div class="actions">
-            <button class="primary">{{ saving ? 'در حال ذخیره…' : editing === null ? 'ثبت نقش' : 'ذخیره تغییرات' }}</button>
+            <button data-action="create" class="primary">{{ saving ? 'در حال ذخیره…' : editing === null ? 'ثبت نقش' : 'ذخیره تغییرات' }}</button>
             <button v-if="editing !== null" type="button" @click="cancelEdit">انصراف</button>
           </div>
         </fieldset>
@@ -159,8 +159,8 @@ onMounted(load)
           <div v-else ref="roleScroll" class="role-grid-scroll" role="region" aria-label="گرید نقش‌ها" tabindex="0">
             <article v-for="role in pageRoles" :key="role.roleId" class="role-row" :class="{ selected: editing === role.roleId }">
               <div><strong dir="auto">{{ role.title }}</strong><small><bdi dir="ltr">{{ role.code }}</bdi></small><p v-if="role.description" class="description" dir="auto">{{ role.description }}</p></div>
-              <button type="button" :disabled="locked" @click="edit(role, $event)">ویرایش</button>
-              <button type="button" class="danger" :disabled="locked" @click="requestDelete(role)">حذف</button>
+              <button data-action="edit" type="button" :disabled="locked" @click="edit(role, $event)">ویرایش</button>
+              <button data-action="delete" type="button" class="danger" :disabled="locked" @click="requestDelete(role)">حذف</button>
             </article>
           </div>
           <nav v-if="pageCount > 1" class="role-pagination" aria-label="صفحه‌بندی تعریف نقش">

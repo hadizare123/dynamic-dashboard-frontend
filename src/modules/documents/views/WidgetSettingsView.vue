@@ -548,7 +548,7 @@ onMounted(load_data)
             </label>
 
             <div class="flex flex-wrap gap-3">
-              <button
+              <button data-action="create"
                 type="submit"
                 :disabled="loading || saving || deleting || columnsPending"
                 class="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300/60 disabled:cursor-not-allowed disabled:opacity-50"
@@ -565,7 +565,7 @@ onMounted(load_data)
               >
                 لغو ویرایش
               </button>
-              <button
+              <button data-action="delete"
                 v-if="is_editing"
                 type="button"
                 :disabled="loading || saving || deleting"
@@ -611,7 +611,7 @@ onMounted(load_data)
             </div>
 
             <div class="flex items-center gap-2">
-            <button
+            <button data-action="edit"
               type="button"
               class="rounded-lg border border-sky-400/30 bg-sky-500/10 px-4 py-2 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20"
               @click="start_edit(widget)"
@@ -619,7 +619,7 @@ onMounted(load_data)
             >
               ویرایش
             </button>
-            <button
+            <button data-action="delete"
               type="button"
               :disabled="loading || saving || deleting"
               @click="open_delete_dialog(widget)"

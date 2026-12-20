@@ -650,7 +650,7 @@ function keyboardMove(event, node) {
         <ul v-else ref="relationList" class="relations" tabindex="0" aria-label="فهرست جدول‌ها و ویوها">
           <li v-for="item in filtered" :key="item.name" :draggable="!disabled" @dragstart="dragStart($event, item)" @dragend="dragEnd">
             <span class="entry"><code dir="ltr">{{ item.name }}</code><small>{{ relationLabel[item.kind] }}</small></span>
-            <button type="button" :disabled="disabled" :aria-label="`افزودن ${item.name}`" @click="add(item)">+</button>
+            <button data-action="create" type="button" :disabled="disabled" :aria-label="`افزودن ${item.name}`" @click="add(item)">+</button>
           </li>
         </ul>
       
@@ -676,7 +676,7 @@ function keyboardMove(event, node) {
                   <bdi v-if="relationTitle(node) && relationTitle(node) !== node.name" class="relation-title">{{ relationTitle(node) }}</bdi>
                   <code>{{ node.name }}</code><small>{{ node.alias }} · {{ node.schema }}</small>
                 </button>
-                <button type="button" :disabled="disabled" :aria-label="`حذف ${cardLabel(node)}`" @click="removeNode(node.key)">×</button>
+                <button data-action="delete" type="button" :disabled="disabled" :aria-label="`حذف ${cardLabel(node)}`" @click="removeNode(node.key)">×</button>
               </div>
               <label class="pick-all" dir="rtl">
                 <input type="checkbox" class="pick-field" :disabled="disabled || node.loading || !!node.error || !node.columns.length"
@@ -701,7 +701,7 @@ function keyboardMove(event, node) {
                     <small dir="rtl">{{ kindLabel[column.kind] }}</small>
                   </button>
                   <div v-if="columnEndpoints(node, column).length" class="join-controls">
-                    <button v-for="{ link, peer } in columnEndpoints(node, column)" :key="'remove-' + link.id" type="button" :disabled="disabled" :title="'حذف اتصال با ' + endpointText(peer)" :aria-label="'حذف اتصال با ' + endpointText(peer)" @click="links = links.filter(item => item.id !== link.id)">×</button>
+                    <button data-action="delete" v-for="{ link, peer } in columnEndpoints(node, column)" :key="'remove-' + link.id" type="button" :disabled="disabled" :title="'حذف اتصال با ' + endpointText(peer)" :aria-label="'حذف اتصال با ' + endpointText(peer)" @click="links = links.filter(item => item.id !== link.id)">×</button>
                     <button v-for="{ link, peer, side } in columnEndpoints(node, column)" :key="link.id" type="button" class="join-side" :class="joinStyle(link)"
                       :disabled="disabled" :aria-pressed="side === 'left' ? link.keepA : link.keepB"
                       :aria-label="`حفظ ردیف‌های بدون تطابق ${node.alias}.${column.name} در اتصال با ${endpointText(peer)}`"
@@ -750,7 +750,7 @@ function keyboardMove(event, node) {
                   <option v-for="field in groupOptions" :key="refKey(field)" :value="refKey(field)">{{ endpointText(field) }}</option>
                 </select>
               </label>
-              <button type="button" :disabled="disabled || !groupChoice" @click="addGroup">افزودن به GROUP BY</button>
+              <button data-action="create" type="button" :disabled="disabled || !groupChoice" @click="addGroup">افزودن به GROUP BY</button>
               <button v-for="(group, index) in groups" :key="refKey(group)" type="button" :disabled="disabled" :aria-label="`حذف ${endpointText(group)} از GROUP BY`" @click="groups.splice(index, 1)"><bdi>{{ endpointText(group) }}</bdi> ×</button>
             </div>
             <p v-if="fields.length">ترتیب این فهرست فقط ترتیب ستون‌های خروجی را مشخص می‌کند.</p>
@@ -769,7 +769,7 @@ function keyboardMove(event, node) {
               </div>
               <div v-for="(fn, fnIndex) in field.functions" :key="fn.aggregate" class="clause-row">
                 <code dir="ltr">{{ aggregateLabel(fn.aggregate) }}</code>
-                <button type="button" :disabled="disabled" :aria-label="`حذف تابع ${aggregateLabel(fn.aggregate)}`" @click="field.functions.splice(fnIndex, 1)">×</button>
+                <button data-action="delete" type="button" :disabled="disabled" :aria-label="`حذف تابع ${aggregateLabel(fn.aggregate)}`" @click="field.functions.splice(fnIndex, 1)">×</button>
                 <label v-if="canHaveCondition(fn.aggregate, field.kind)">
                   <input type="checkbox" :checked="!!fn.having" :disabled="disabled" @change="fn.having = $event.target.checked ? { op: '>', value: '' } : null"> شرط HAVING
                 </label>
@@ -793,7 +793,7 @@ function keyboardMove(event, node) {
                   <option v-for="term in availableSorts" :key="projectionKey(term)" :value="projectionKey(term)">{{ sortLabel(term) }}</option>
                 </select>
               </label>
-              <button type="button" :disabled="disabled || !orderChoice" @click="addSort">افزودن به ORDER BY</button>
+              <button data-action="create" type="button" :disabled="disabled || !orderChoice" @click="addSort">افزودن به ORDER BY</button>
             </div>
             <div v-for="(term, index) in orderBy" :key="projectionKey(term)" class="clause-row field-settings">
               <code dir="ltr">{{ sortLabel(term) }}</code>
@@ -802,7 +802,7 @@ function keyboardMove(event, node) {
               </select>
               <button type="button" :disabled="disabled || index === 0" :aria-label="`افزایش اولویت ${sortLabel(term)}`" @click="moveItem(orderBy, index, -1)">↑</button>
               <button type="button" :disabled="disabled || index === orderBy.length - 1" :aria-label="`کاهش اولویت ${sortLabel(term)}`" @click="moveItem(orderBy, index, 1)">↓</button>
-              <button type="button" :disabled="disabled" :aria-label="`حذف مرتب‌سازی ${sortLabel(term)}`" @click="orderBy.splice(index, 1)">×</button>
+              <button data-action="delete" type="button" :disabled="disabled" :aria-label="`حذف مرتب‌سازی ${sortLabel(term)}`" @click="orderBy.splice(index, 1)">×</button>
             </div>
           </details>
           <p v-if="!editingManually && sql.startsWith('--')" class="error" role="alert">{{ sql.slice(3) }}</p>

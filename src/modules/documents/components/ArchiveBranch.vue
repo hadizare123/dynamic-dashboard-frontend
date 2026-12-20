@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import ArchiveCategoryIcon, { categoryIcons } from './ArchiveCategoryIcon.vue'
-const props = defineProps({ nodes: Array, selected: String, searching: Boolean, plainIcons: Boolean, iconOnly: Boolean })
+const props = defineProps({ nodes: Array, selected: String, searching: Boolean, plainIcons: Boolean, iconOnly: Boolean, canOpen: Boolean })
 const emit = defineEmits(['select', 'expand'])
 function nodeIcon(node) {
   if (node.kind !== 'folder') return 'file'
@@ -24,6 +24,7 @@ function toggle(node) {
   }
 }
 function select(node) {
+  if (node.kind === 'file' && !props.canOpen) return
   if (props.iconOnly) {
     emit('select', node)
     return
@@ -42,7 +43,7 @@ watch(() => props.searching, () => expanded.value.clear())
       <div class="flex items-center rounded-lg hover:bg-white/5" :class="selected === node.path ? 'bg-violet-500/20 text-violet-200' : ''">
         <button v-if="node.kind === 'folder'" type="button" :aria-expanded="isOpen(node)" :aria-label="'باز و بسته کردن ' + node.name" class="p-2" @click="toggle(node)">{{ isOpen(node) ? '⌄' : '‹' }}</button>
         <span v-else class="px-2 text-slate-500" aria-hidden="true">·</span>
-        <button type="button" @vue:mounted="iconOnly && selected === node.path && $event.el.focus()" class="min-w-0 flex-1 break-words py-2 text-right text-sm" :title="!plainIcons ? node.category?.title : undefined" :aria-expanded="!iconOnly && node.kind === 'folder' ? isOpen(node) : undefined" @click="select(node)">
+        <button type="button" :disabled="node.kind === 'file' && !canOpen" @vue:mounted="iconOnly && selected === node.path && $event.el.focus()" class="min-w-0 flex-1 break-words py-2 text-right text-sm" :title="!plainIcons ? node.category?.title : undefined" :aria-expanded="!iconOnly && node.kind === 'folder' ? isOpen(node) : undefined" @click="select(node)">
           <ArchiveCategoryIcon v-if="!plainIcons && categoryIcons.has(node.category?.icon_key)" :name="node.category.icon_key" class="inline-block h-5 w-6 align-middle text-sky-300" :class="{ 'archive-folder-icon': node.kind === 'folder' }" />
           <svg v-else-if="nodeIcon(node) === 'id-card'" aria-hidden="true" class="inline-block h-5 w-6 align-middle" :class="{ 'archive-folder-icon': node.kind === 'folder' }" viewBox="0 0 24 18">
             <rect x="1" y="1" width="22" height="16" rx="3" fill="#bae6fd" />
@@ -69,11 +70,11 @@ watch(() => props.searching, () => expanded.value.clear())
               <path d="M8 12h8m-8 4h6" stroke="#475569" stroke-width="1.5"/>
             </g>
           </svg>
-          {{ node.name }}
+          {{ node.name ?? (node.kind === 'file' ? 'سند' : 'پوشه') }}
         </button>
       </div>
       <p v-if="node.loading && isOpen(node)" class="p-2 text-xs text-slate-400">در حال بارگذاری…</p>
-      <ArchiveBranch v-if="node.kind === 'folder' && isOpen(node)" class="mr-3 border-r border-white/10 pr-2" :nodes="node.children" :selected="selected" :searching="searching" :plain-icons="plainIcons" :icon-only="iconOnly" @select="$emit('select', $event)" @expand="$emit('expand', $event)" />
+      <ArchiveBranch v-if="node.kind === 'folder' && isOpen(node)" class="mr-3 border-r border-white/10 pr-2" :nodes="node.children" :selected="selected" :searching="searching" :plain-icons="plainIcons" :icon-only="iconOnly" :can-open="canOpen" @select="$emit('select', $event)" @expand="$emit('expand', $event)" />
     </li>
   </ul>
 </template>

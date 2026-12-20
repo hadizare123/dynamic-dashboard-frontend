@@ -1,10 +1,30 @@
 import { documentRoutes } from '../modules/documents/routes'
 import { createRouter, createWebHistory } from 'vue-router'
 import MainView from '../views/MainView.vue'
-import { apiFetch, sessionUser } from '../api/authApi'
+import { apiFetch, canOpen, isAdministrator, sessionUser } from '../api/authApi'
+
+const resourceByRoute = {
+  systems: 'portal',
+  'portal-personnel': 'portal.personnel',
+  'portal-organization-chart': 'portal.organization_chart',
+  'portal-evaluation': 'portal.evaluation',
+  'portal-users': 'portal.settings.users',
+  'portal-roles': 'portal.settings.roles',
+  'portal-permissions': 'portal.settings.permissions',
+  'portal-record-groups': 'portal.settings.record_groups',
+  main: 'dashboard.view',
+  dashboard: 'dashboard.view',
+  'dashboard-create': 'dashboard.create',
+  'dashboard-design': 'dashboard.design',
+  'dashboard-settings': 'dashboard.settings',
+  'data-sources': 'dashboard.data_sources',
+  'dashboard-query-canvas': 'dashboard.canvas',
+  WidgetSettings: 'dashboard.widgets',
+}
 
 const routes = [
-  { path: '/systems', component: () => import('../views/SystemsView.vue'), meta: { standalone: true, portal: true }, children: [
+  { path: '/access', name: 'access-landing', component: () => import('../views/AccessLanding.vue'), meta: { standalone: true } },
+  { path: '/systems', component: () => import('../views/SystemsView.vue'), meta: { standalone: true, portal: true, systemCode: 'portal' }, children: [
     { path: '', name: 'systems' },
     { path: 'personnel', name: 'portal-personnel', component: () => import('../views/SystemPreviewView.vue'), props: { kind: 'personnel' }, meta: { portalPreview: true } },
     { path: 'organization-chart', name: 'portal-organization-chart', component: () => import('../views/SystemPreviewView.vue'), props: { kind: 'organization' }, meta: { portalPreview: true } },
@@ -12,12 +32,13 @@ const routes = [
     { path: 'settings/users', name: 'portal-users', component: () => import('../views/UserSettingsView.vue'), meta: { requiresAdmin: true, portalSettings: true } },
     { path: 'settings/roles', name: 'portal-roles', component: () => import('../views/RoleSettingsView.vue'), meta: { requiresAdmin: true, portalSettings: true } },
     { path: 'settings/permissions', name: 'portal-permissions', component: () => import('../views/RolePermissionsView.vue'), meta: { requiresAdmin: true, portalSettings: true } },
+    { path: 'settings/record-groups', name: 'portal-record-groups', component: () => import('../views/RecordGroupsView.vue'), meta: { requiresAdmin: true, portalSettings: true } },
     { path: 'settings/user-roles', redirect: { name: 'portal-users' } },
   ] },
   ...documentRoutes,
   { path: '/admin/users', redirect: { name: 'portal-users' } },
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
-  { path: '/admin/dashboard-design', component: () => import('../views/DashboardDesign.vue'), meta: { requiresAuth: true, systemCode: 'dashboard' } },
+  { path: '/admin/dashboard-design', name: 'dashboard-design', component: () => import('../views/DashboardDesign.vue'), meta: { requiresAdmin: true, systemCode: 'dashboard' } },
   {
     path: '/',
     redirect: '/systems'
@@ -58,13 +79,13 @@ const routes = [
   path: '/admin/widget-settings',
   name: 'WidgetSettings',
   component: () => import('../views/WidgetSettingsView.vue'),
-  meta: { requiresAuth: true, systemCode: 'dashboard' }
+  meta: { requiresAdmin: true, systemCode: 'dashboard' }
 },
 {
   path: '/admin/dashboard-create',
   name: 'dashboard-create',
   component: () => import('../views/DashboardCreateView.vue'),
-  meta: { systemCode: 'dashboard' }
+  meta: { requiresAdmin: true, systemCode: 'dashboard' }
 }
 
 ]
@@ -81,14 +102,16 @@ router.beforeEach(async to => {
     if (response.ok) {
       const user = await response.json()
       sessionUser.value = user
-      if (to.meta.systemCode && !user.allowedSystems?.includes(to.meta.systemCode)) {
-        return { name: 'systems', query: { denied: '1' } }
+      if (isAdministrator()) return true
+      const code = resourceByRoute[to.name]
+      const denied = (to.meta.systemCode && !user.allowedSystems?.includes(to.meta.systemCode)) ||
+        (code && !canOpen(code)) || to.meta.requiresAdmin
+      if (denied) {
+        const portal = to.name !== 'systems' && user.allowedSystems?.includes('portal')
+        return { name: portal ? 'systems' : 'access-landing', query: { denied: '1' } }
       }
       if (to.meta.archivePermission && !user.archiveAccess?.[to.meta.archivePermission]) {
         return { name: 'archive-home' }
-      }
-      if (to.meta.requiresAdmin && !user.isAdmin) {
-        return to.meta.portal || !user.allowedSystems?.includes('dashboard') ? '/systems' : '/main'
       }
       return true
     }

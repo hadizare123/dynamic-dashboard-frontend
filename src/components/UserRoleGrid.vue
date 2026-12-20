@@ -283,7 +283,7 @@ watch(userId, () => {
           </div>
         </div>
         <div class="actions">
-          <button type="submit" class="primary" :disabled="locked || !selectedRole">
+          <button data-action="create" type="submit" class="primary" :disabled="locked || !selectedRole">
             {{ saving ? 'در حال ذخیره…' : editingRoleId === null ? 'تخصیص نقش' : 'ذخیره تغییر نقش' }}
           </button>
           <button v-if="editingRoleId !== null || selectedRole" type="button" :disabled="locked" @click="resetEditor">انصراف</button>
@@ -321,8 +321,8 @@ watch(userId, () => {
               <td><bdi class="role-cell-text" :title="row.roleTitle">{{ row.roleTitle }}</bdi></td>
               <td><bdi class="role-cell-text" dir="ltr" :title="row.roleCode">{{ row.roleCode }}</bdi></td>
               <td><div class="actions role-row-actions">
-                <button type="button" :disabled="locked || !availableRoles.length" :aria-label="`ویرایش تخصیص ${row.roleTitle}`" @click="edit(row)">ویرایش</button>
-                <button type="button" class="danger" :disabled="locked" :aria-label="`حذف تخصیص ${row.roleTitle}`" @click="openDelete(row)">حذف</button>
+                <button data-action="edit" type="button" :disabled="locked || !availableRoles.length" :aria-label="`ویرایش تخصیص ${row.roleTitle}`" @click="edit(row)">ویرایش</button>
+                <button data-action="delete" type="button" class="danger" :disabled="locked" :aria-label="`حذف تخصیص ${row.roleTitle}`" @click="openDelete(row)">حذف</button>
               </div></td>
             </tr>
           </tbody>

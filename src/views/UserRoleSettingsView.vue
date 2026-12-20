@@ -84,7 +84,7 @@ onMounted(load)
               <option v-for="role in roles" :key="role.roleId" :value="role.roleId">{{ role.title }} — {{ role.code }}</option>
             </select>
           </label>
-          <div class="actions"><button class="primary" :disabled="userId === null || roleId === null">{{ saving ? 'در حال ثبت…' : 'ثبت تخصیص' }}</button></div>
+          <div class="actions"><button data-action="create" class="primary" :disabled="userId === null || roleId === null">{{ saving ? 'در حال ثبت…' : 'ثبت تخصیص' }}</button></div>
         </fieldset>
       </form>
       <section class="skin-panel">
@@ -94,7 +94,7 @@ onMounted(load)
         <article v-for="entry in assignments" :key="`${entry.userId}:${entry.roleId}`">
           <div><strong dir="auto">{{ entry.username }}</strong><small>{{ entry.roleTitle }} — <bdi dir="ltr">{{ entry.roleCode }}</bdi></small></div>
           <span v-if="!entry.isActive" class="badge inactive">حساب غیرفعال</span>
-          <button type="button" class="danger" :disabled="loading || saving" @click="remove(entry)">حذف</button>
+          <button data-action="delete" type="button" class="danger" :disabled="loading || saving" @click="remove(entry)">حذف</button>
         </article>
       </section>
     </div>

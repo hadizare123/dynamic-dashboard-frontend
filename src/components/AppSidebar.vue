@@ -34,11 +34,12 @@
 
       <!-- لینک‌های منو -->
       <nav class="space-y-2">
-        <router-link to="/systems" title="انتخاب سامانه" class="flex items-center justify-center gap-2 rounded-xl border border-white/10 px-2 py-3 text-sm text-sky-300 hover:bg-white/5">
+        <router-link :to="canOpen('portal') ? '/systems' : '/access'" title="انتخاب سامانه" class="flex items-center justify-center gap-2 rounded-xl border border-white/10 px-2 py-3 text-sm text-sky-300 hover:bg-white/5">
           <span aria-hidden="true">▦</span><span v-if="!isCollapsed">انتخاب سامانه</span>
         </router-link>
         <!-- منوهای عادی -->
         <router-link
+          v-if="canOpen('dashboard.view')"
           to="/main"
           :title="isCollapsed ? 'صفحه اصلی' : ''"
           :class="[
@@ -53,7 +54,7 @@
           <span v-if="!isCollapsed" class="whitespace-nowrap">صفحه اصلی</span>
         </router-link>
 
-        <div class="space-y-1">
+        <div v-if="canOpen('dashboard.view')" class="space-y-1">
           <button
             type="button"
             aria-controls="dashboard-list"
@@ -84,7 +85,7 @@
         </div>
 
         <!-- منوی والد: تنظیمات و زیرمجموعه‌ها -->
-        <div class="space-y-1">
+        <div v-if="showSettings" class="space-y-1">
           <button
             @click="toggleSettings"
             :title="isCollapsed ? 'تنظیمات' : ''"
@@ -106,7 +107,7 @@
           <!-- زیرمجموعه‌های تنظیمات -->
           <div v-show="settingsOpen && !isCollapsed" class="pr-4 space-y-1 border-r border-gray-800 mr-4">
             <router-link
-              to="/dashboard/settings"
+              v-if="canManage('dashboard.settings')" to="/dashboard/settings"
               :class="[
                 'block px-3 py-2 rounded-lg text-sm transition',
                 isActive('/dashboard/settings') ? 'text-blue-400 font-medium bg-blue-600/10' : 'text-gray-400 hover:text-white hover:bg-gray-800/50'
@@ -115,7 +116,7 @@
               ساخت کوئری
             </router-link>
             <router-link
-              v-if="isAdmin"
+              v-if="canManage('dashboard.data_sources')"
               :to="{ name: 'data-sources' }"
               class="block rounded-lg px-3 py-2 text-sm transition"
               :class="isActive('/admin/data-sources') ? 'text-blue-400 font-medium bg-blue-600/10' : 'text-gray-400 hover:text-white hover:bg-gray-800/50'"
@@ -123,7 +124,7 @@
               منابع داده
             </router-link>
             <router-link
-              to="/admin/widget-settings"
+              v-if="canManage('dashboard.widgets')" to="/admin/widget-settings"
               :class="[
                 'block px-3 py-2 rounded-lg text-sm transition',
                 isActive('/admin/widget-settings') ? 'text-blue-400 font-medium bg-blue-600/10' : 'text-gray-400 hover:text-white hover:bg-gray-800/50'
@@ -132,14 +133,14 @@
               ساخت ویجت
             </router-link>
 
-            <router-link to="/admin/dashboard-create" class="block p-2 text-sm text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg">
+            <router-link v-if="canManage('dashboard.create')" to="/admin/dashboard-create" class="block p-2 text-sm text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg">
              ساخت داشبورد
              </router-link>
 
             
           </div>
         </div>
-        <router-link to="/admin/dashboard-design" title="طراحی پیشرفته" aria-label="طراحی پیشرفته"
+        <router-link v-if="canManage('dashboard.design')" to="/admin/dashboard-design" title="طراحی پیشرفته" aria-label="طراحی پیشرفته"
           class="flex items-center gap-3 rounded-xl py-3 transition"
           :class="[isCollapsed ? 'justify-center' : 'px-4', isActive('/admin/dashboard-design') ? 'bg-blue-600/20 text-blue-400' : 'text-gray-300 hover:bg-gray-800/70']">
           <span aria-hidden="true">▦</span>
@@ -166,7 +167,7 @@
 import { apiFetch as fetch } from '../api/authApi'
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { logout } from '../api/authApi'
+import { canManage, canOpen, logout } from '../api/authApi'
 const router = useRouter()
 const loggingOut = ref(false), logoutError = ref('')
 async function signOut() {
@@ -181,8 +182,7 @@ async function signOut() {
 }
 
 const route = useRoute()
-const isAdmin = ref(false)
-fetch('/api/auth/me').then(response => response.ok ? response.json() : null).then(user => { isAdmin.value = Boolean(user?.isAdmin) }).catch(() => {})
+const showSettings = computed(() => ['settings', 'data_sources', 'widgets', 'create'].some(key => canManage(`dashboard.${key}`)))
 const isCollapsed = ref(window.matchMedia("(max-width: 767px)").matches)
 const settingsOpen = ref(true)
 
@@ -213,8 +213,9 @@ function toggleDashboards() {
   isCollapsed.value = false
 }
 
-watch(() => dashboardsOpen.value && !isCollapsed.value, visible => {
+watch(() => canOpen('dashboard.view') && dashboardsOpen.value && !isCollapsed.value, visible => {
   if (visible) loadDashboards()
+  else if (!canOpen('dashboard.view')) dashboards.value = []
 }, { immediate: true })
 
 const isActive = (path) => route.path === path

@@ -323,7 +323,7 @@ onMounted(load)
           </div>
           <p v-else class="hint">منبعی با این فیلتر پیدا نشد.</p>
           <div class="actions form-actions">
-            <button class="primary" type="button" :disabled="busy || previewBusy || !pending.size" @click="save">ذخیرهٔ مجوزها<span v-if="pending.size"> ({{ pending.size }})</span></button>
+            <button data-action="create" class="primary" type="button" :disabled="busy || previewBusy || !pending.size" @click="save">ذخیرهٔ مجوزها<span v-if="pending.size"> ({{ pending.size }})</span></button>
             <button type="button" :disabled="busy || !pending.size" @click="discard">لغو تغییرات</button>
             <button class="clear-permissions" type="button" :disabled="clearDisabled" @click="openClearDialog">پاک‌کردن همهٔ مجوزهای منابع</button>
           </div>
@@ -359,8 +359,8 @@ onMounted(load)
       <p v-if="previewError" class="error" role="alert">{{ previewError }}</p>
       <template v-if="preview">
         <p class="roles-summary">نقش‌های {{ preview.username }}: {{ preview.roles.map(r => r.title).join('، ') || 'بدون نقش' }}</p>
-        <p v-if="!preview.isActive" class="hint">حساب غیرفعال است؛ نتیجهٔ زیر فقط محاسبهٔ مجوزهای نقش‌هاست.</p>
-        <p v-if="preview.isAdmin" class="hint">این حساب مدیر است؛ نتیجهٔ زیر دسترسی مدیریتی فعلی را مدل نمی‌کند.</p>
+        <p v-if="!preview.isActive" class="hint">این حساب غیرفعال است و اجازهٔ ورود ندارد.</p>
+        <p v-else-if="preview.isAdmin" class="hint">این حساب مدیر است و بدون نیاز به تخصیص نقش یا مجوز، دسترسی کامل دارد.</p>
         <div v-if="previewRows.length" class="resource-list">
           <div v-for="r in previewRows" :key="r.resourceId" class="resource-row preview-row" :style="{ '--indent': Math.min(r.depth, 7) }">
             <div class="resource-title"><strong>{{ r.title }}</strong><small>{{ labels[r.type] }}</small></div>
@@ -368,6 +368,7 @@ onMounted(load)
               <strong>{{ levelName(decisions.get(r.resourceId).effectiveLevel, r.type) }}</strong>
               <small v-if="decisions.get(r.resourceId).reason === 'parent_hidden'">مسدود به‌دلیل والد: {{ blocker(decisions.get(r.resourceId)) }}</small>
               <small v-else-if="decisions.get(r.resourceId).reason === 'inactive'">منبع غیرفعال است.</small>
+              <small v-else-if="decisions.get(r.resourceId).reason === 'administrator'">دسترسی کامل حساب مدیر</small>
               <small v-else-if="decisions.get(r.resourceId).reason === 'no_grant'">هیچ نقشی برای این منبع مجوز نداده است.</small>
               <small v-if="sources(decisions.get(r.resourceId))">مجوز مستقیم: {{ levelName(decisions.get(r.resourceId).directLevel, r.type) }} · نقش: {{ sources(decisions.get(r.resourceId)) }}</small>
             </div>

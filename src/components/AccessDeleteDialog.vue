@@ -48,7 +48,7 @@ function cancel() {
         <p v-if="error" role="alert" class="mt-4 rounded-xl border border-rose-400/20 bg-rose-500/10 px-4 py-3 text-sm leading-6 text-rose-300">{{ error }}</p>
         <div class="mt-7 flex gap-3 border-t border-white/10 pt-5">
           <button type="button" autofocus :disabled="busy" @click="cancel" class="flex-1 rounded-xl border border-white/15 bg-white/5 px-2 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-50">انصراف</button>
-          <button type="button" :disabled="busy" @click="emit('confirm')" class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 px-2 py-3 text-sm font-semibold text-white transition hover:bg-rose-500 disabled:cursor-wait disabled:opacity-60">
+          <button data-action="delete" type="button" :disabled="busy" @click="emit('confirm')" class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 px-2 py-3 text-sm font-semibold text-white transition hover:bg-rose-500 disabled:cursor-wait disabled:opacity-60">
             <svg v-if="busy" aria-hidden="true" class="h-4 w-4 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity="0.25" /><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round" /></svg>
             {{ busy ? busyLabel : confirmLabel }}
           </button>

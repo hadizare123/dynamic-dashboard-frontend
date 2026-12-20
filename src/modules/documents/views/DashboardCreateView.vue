@@ -149,7 +149,7 @@
 
             <!-- دکمه‌های عملیات -->
             <div class="flex flex-wrap items-center gap-3 pt-2">
-              <button
+              <button data-action="create"
                 type="submit"
                 :disabled="is_submitting || deleting_id !== null"
                 class="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
@@ -199,7 +199,7 @@
             </div>
 
             <div class="flex items-center gap-2">
-            <button
+            <button data-action="edit"
               type="button"
               class="rounded-lg border border-sky-400/30 bg-sky-500/10 px-4 py-2 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20 cursor-pointer"
               @click="start_edit(dash)"
@@ -207,7 +207,7 @@
             >
               ویرایش
             </button>
-            <button
+            <button data-action="delete"
               type="button"
               class="rounded-lg border border-rose-400/30 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               @click="open_delete_dialog(dash)"
