@@ -38,7 +38,7 @@ const icons = {
 </script>
 
 <template>
-  <main class="archive-home" dir="rtl">
+  <main class="archive-home ui-page" dir="rtl">
     <div class="archive-home__inner">
       <header class="archive-header">
         <div>
@@ -103,12 +103,12 @@ const icons = {
 <style scoped>
 .archive-home {
   --archive-color: var(--system-color, #a855f7);
-  --archive-panel: var(--skin-panel, #262132);
-  --archive-raised: var(--skin-raised, #332741);
-  --archive-line: var(--skin-line, #625176);
-  --archive-accent: var(--skin-accent, #e0cbff);
-  --archive-muted: var(--skin-muted, #d0c7dc);
-  --archive-text: #f4f1f8;
+  --archive-panel: var(--ui-surface);
+  --archive-raised: color-mix(in srgb, var(--archive-color) 12%, var(--ui-surface));
+  --archive-line: var(--ui-line);
+  --archive-accent: var(--ui-focus);
+  --archive-muted: var(--ui-muted);
+  --archive-text: var(--ui-text);
   min-height: 100vh;
   min-height: 100dvh;
   padding: clamp(1rem, 4vw, 3.5rem);
@@ -227,7 +227,7 @@ const icons = {
 .archive-shortcuts__text { flex:none; gap:.4rem; }
 .archive-shortcuts__text strong { font-size:.95rem; }
 .archive-shortcuts__text small { font-size:.76rem; }
-:global(:root[data-theme="light"] .archive-home) { color-scheme:light; --archive-panel:var(--light-panel, #faf8ff); --archive-raised:color-mix(in srgb, var(--archive-color) 15%, white); --archive-line:color-mix(in srgb, var(--archive-color) 40%, #a2adbf); --archive-accent:color-mix(in srgb, var(--archive-color) 35%, #101825); --archive-muted:#45516a; --archive-text:#182440; }
+
 :global(:root[data-theme="light"] .archive-home .overview-main), :global(:root[data-theme="light"] .archive-home .archive-shortcuts__card) { box-shadow:7px 9px 20px #26344924, -4px -4px 14px #ffffff90, inset 0 1px 0 #fff; }
 :global(:root[data-theme="light"] .archive-home .archive-shortcuts__card:hover) { box-shadow:9px 13px 24px #26344930, -5px -5px 16px #ffffffa0; }
 :global(:root[data-theme="light"] .archive-home .archive-shortcuts__icon) { box-shadow:inset 3px 3px 7px #26344920, inset -3px -3px 7px #ffffffc0; }

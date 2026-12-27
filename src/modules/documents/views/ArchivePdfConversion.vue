@@ -175,14 +175,14 @@ onUnmounted(() => controller?.abort())
 </script>
 
 <template>
-  <main lang="fa" dir="rtl" class="min-h-screen bg-[#17151c] p-8 text-slate-100">
+  <main lang="fa" dir="rtl" class="ui-page ui-archive min-h-screen px-3 py-8 sm:px-8">
     <div class="mx-auto max-w-6xl space-y-5">
       <h1 class="text-xl font-bold">تبدیل به <bdi dir="ltr">PDF</bdi></h1>
-      <section class="rounded-2xl border border-white/10 bg-[#211e28]" aria-labelledby="pdf-conversion-title">
-        <h2 id="pdf-conversion-title" class="rounded-t-2xl bg-[#047857] px-5 py-4 font-semibold text-white">
+      <section class="ui-panel overflow-hidden" aria-labelledby="pdf-conversion-title">
+        <h2 id="pdf-conversion-title" class="ui-banner">
           تبدیل تصاویر <bdi dir="ltr">JPG</bdi> و <bdi dir="ltr">JPEG</bdi> به <bdi dir="ltr">PDF</bdi>
         </h2>
-      <form class="space-y-4 border-t border-white/10 p-5" @submit.prevent="convertAll">
+      <form class="space-y-4 border-t ui-line p-3 sm:p-5" @submit.prevent="convertAll">
         <p class="text-sm text-slate-300">پوشه‌ای از همین دستگاه انتخاب کنید. هر تصویر <bdi dir="ltr">JPG</bdi> یا <bdi dir="ltr">JPEG</bdi> به یک <bdi dir="ltr">PDF</bdi> هم‌نام تبدیل می‌شود. زیرپوشه‌ها حفظ می‌شوند و فایل‌های خروجی موجود بازنویسی نمی‌شوند.</p>
         <p v-if="loading">در حال بررسی مسیر ذخیره…</p>
         <p v-else-if="destination">مقصد: <bdi dir="ltr">{{ destination }}</bdi></p>
@@ -192,8 +192,8 @@ onUnmounted(() => controller?.abort())
           <p id="pdf-source-label" class="font-bold">پوشهٔ محلی تصاویر</p>
           <input ref="folderInput" type="file" webkitdirectory multiple hidden :disabled="running || scanning" @change="selectFolder" />
           <div
-            class="space-y-3 rounded-lg border-2 border-dashed p-6 text-center"
-            :class="dragDepth && !running && !scanning ? 'border-violet-400 bg-violet-500/15' : 'border-slate-500 bg-[#17151c]'"
+            class="ui-dropzone space-y-3 rounded-lg border-2 border-dashed p-3 sm:p-6 text-center"
+            :class="dragDepth && !running && !scanning ? 'ui-drop-active' : 'ui-subtle'"
             :aria-busy="scanning"
             @dragenter="allowFolderDrag"
             @dragover="allowFolderDrag"
@@ -206,13 +206,13 @@ onUnmounted(() => controller?.abort())
               <template v-else-if="folderName"><bdi>{{ folderName }}</bdi> — {{ formatCount(files.length) }} تصویر قابل تبدیل برای {{ formatCount(personnelCount) }} شمارهٔ پرسنلی</template>
               <template v-else>هنوز پوشه‌ای انتخاب نشده است.</template>
             </p>
-            <button type="button" :disabled="running || scanning" aria-describedby="pdf-folder-hint" class="rounded-lg bg-white/10 px-4 py-2 text-sm hover:bg-white/15 focus-visible:outline focus-visible:outline-blue-400 disabled:opacity-50" @click="folderInput?.click()">یا انتخاب پوشه با دکمه</button>
+            <button type="button" :disabled="running || scanning" aria-describedby="pdf-folder-hint" class="rounded-lg border ui-line px-4 py-2 text-sm focus-visible:outline disabled:opacity-50" @click="folderInput?.click()">یا انتخاب پوشه با دکمه</button>
           </div>
           <p id="pdf-folder-hint" class="text-sm text-slate-300">نام پوشهٔ اصلی آزاد است؛ نام زیرپوشه‌های مستقیم آن باید شمارهٔ پرسنلی (۱ تا ۳۲ رقم، مانند <bdi dir="ltr">001234</bdi>) باشد. تصاویر فقط بعد از زدن «شروع تبدیل» به سرور ارسال می‌شوند.</p>
           <p v-if="ignored" role="status" class="text-sm text-amber-300">{{ formatCount(ignored) }} تصویر خارج از زیرپوشه‌های پرسنلی معتبر است و ارسال نمی‌شود.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button v-if="sessionUser?.archiveAccess?.convert" type="submit" :disabled="loading || running || scanning || !destination || !files.length" class="rounded-lg bg-violet-600 px-5 py-2 disabled:opacity-50">شروع تبدیل</button>
+          <button v-if="sessionUser?.archiveAccess?.convert" type="submit" :disabled="loading || running || scanning || !destination || !files.length" class="rounded-lg ui-primary px-5 py-2 disabled:opacity-50">شروع تبدیل</button>
           <button v-if="running" type="button" :disabled="stopping" class="rounded-lg border border-white/20 px-5 py-2 disabled:opacity-50" @click="stopping = true">{{ stopping ? 'در حال توقف…' : 'توقف پس از فایل جاری' }}</button>
         </div>
 

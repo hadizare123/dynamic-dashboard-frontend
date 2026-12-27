@@ -71,7 +71,7 @@ onMounted(() => { readDestinations(); if (sessionUser.value?.archiveAccess?.cate
 </script>
 
 <template>
-  <main lang="fa" dir="rtl" class="min-h-screen bg-[#17151c] px-4 py-8 text-slate-100 sm:px-8">
+  <main lang="fa" dir="rtl" class="ui-page ui-archive min-h-screen px-3 py-8 sm:px-8">
     <div class="mx-auto max-w-6xl space-y-4">
       <p v-if="destination" class="break-all text-sm text-slate-300">مسیر خروجی تبدیل PDF: <bdi dir="ltr">{{ destination }}</bdi></p>
       <p v-if="settingsError" class="text-sm text-rose-300" role="alert">{{ settingsError }}</p>
@@ -80,7 +80,7 @@ onMounted(() => { readDestinations(); if (sessionUser.value?.archiveAccess?.cate
           <div class="mt-4 space-y-2 text-sm text-slate-300">
             <p class="text-emerald-300" role="status">{{ approvalNotice }}</p>
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="font-semibold text-slate-100">تأیید و ثبت PDFها</h3>
+              <h3 class="font-semibold ui-text">تأیید و ثبت PDFها</h3>
               <button type="button" :disabled="categoriesLoading || !!approving" class="rounded-lg border border-white/20 px-3 py-2 disabled:opacity-50" @click="loadCategories">بازخوانی دسته‌بندی‌ها</button>
             </div>
             <p>پوشهٔ شمارهٔ پرسنلی را باز کنید، روی کارت PDF کلیک کنید و از پنجرهٔ پیش‌نمایش دسته‌بندی را انتخاب کنید.</p>
@@ -95,12 +95,12 @@ onMounted(() => { readDestinations(); if (sessionUser.value?.archiveAccess?.cate
         <template #file-actions="{ file, inPreview }">
           <div v-if="inPreview" class="space-y-2 border-t border-white/10 pt-3 text-sm">
             <template v-if="canApproveFile(file.path)">
-              <div class="mx-auto flex max-w-md items-stretch gap-2">
-                <select v-model="selections[file.path]" :aria-label="`دسته‌بندی برای ${file.name}`" :disabled="categoriesLoading || !approvalCategories.length || !!approving" class="min-w-0 flex-1 rounded-lg border border-white/20 bg-[#17151c] px-2 py-2 text-sm disabled:opacity-50">
+              <div class="mx-auto flex max-w-md flex-col items-stretch gap-2 sm:flex-row">
+                <select v-model="selections[file.path]" :aria-label="`دسته‌بندی برای ${file.name}`" :disabled="categoriesLoading || !approvalCategories.length || !!approving" class="ui-field min-w-0 flex-1 text-sm disabled:opacity-50">
                   <option :value="undefined" disabled>انتخاب دسته‌بندی</option>
                   <option v-for="category in approvalCategories" :key="category.category_id" :value="category.category_id">{{ category.title }} — {{ category.code }}</option>
                 </select>
-                <button data-action="create" type="button" :disabled="!sessionUser?.archiveAccess?.approve || loading || categoriesLoading || !selections[file.path] || !!approving || !archiveDestination" class="min-h-10 shrink-0 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium disabled:opacity-50" @click="approve(file.path)">{{ approving === file.path ? 'در حال ثبت…' : 'تأیید و ثبت' }}</button>
+                <button data-action="create" type="button" :disabled="!sessionUser?.archiveAccess?.approve || loading || categoriesLoading || !selections[file.path] || !!approving || !archiveDestination" class="ui-primary min-h-10 shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50" @click="approve(file.path)">{{ approving === file.path ? 'در حال ثبت…' : 'تأیید و ثبت' }}</button>
               </div>
               <p v-if="categoriesLoading" role="status" class="text-slate-300">در حال خواندن دسته‌بندی‌ها…</p>
               <p v-else-if="categoriesError" class="text-rose-300" role="alert">{{ categoriesError }}</p>

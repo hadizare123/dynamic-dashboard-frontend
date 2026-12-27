@@ -1,0 +1,44 @@
+/* Only archive views that opt in. The sidebar and other PDF consumers keep their own palette. */
+.ui-archive .ui-line, .ui-archive [class*="border-white/"] { border-color: var(--ui-line); }
+.ui-archive .ui-surface { background: var(--ui-surface); }
+.ui-archive .ui-text { color: var(--ui-text); }
+.ui-archive .ui-banner { background: var(--ui-primary); color: var(--ui-on-primary); padding: 1rem 1.25rem; font-weight: 600; }
+.ui-archive .ui-dropzone { border-color: var(--ui-muted); overflow-wrap: anywhere; }
+.ui-archive .ui-drop-active, .ui-archive .ui-node.ui-selected,
+.ui-archive button[aria-pressed="true"] { background: var(--ui-selected); border-color: var(--ui-focus); color: var(--ui-text); }
+.ui-archive .ui-node:not(.ui-selected):hover { background: var(--ui-raised); }
+.ui-archive .ui-file-card:is(:hover, :focus-within) { border-color: var(--ui-focus); }
+.ui-archive .archive-file-icon { filter: drop-shadow(0 1px 1px #33415580); }
+.ui-archive .ui-pager button { padding: .375rem .75rem; border: 1px solid var(--ui-line); border-radius: var(--ui-field-radius); }
+.ui-archive .ui-pager { align-items: center; }
+.ui-archive button:disabled { opacity: .5; cursor: not-allowed; }
+.ui-archive progress { accent-color: var(--ui-primary); }
+.ui-archive .ui-viewer { max-height: 94dvh; overflow: auto; }
+.ui-archive .ui-viewer > div { min-height: min(28rem, 85vh); }
+.ui-archive .ui-viewer header { max-height: 40%; overflow: auto; }
+/* Scoped adapter for the resizable personnel grid. */
+.ui-archive :is(.files-grid, .grid-search, .empty-grid) {
+  --skin-panel: var(--ui-surface);
+  --skin-field: var(--ui-surface);
+  --skin-raised: color-mix(in srgb, var(--ui-text) 6%, var(--ui-surface));
+  --skin-text: var(--ui-text);
+  --skin-line: var(--ui-line);
+  --skin-muted: var(--ui-muted);
+  --skin-accent: var(--ui-focus);
+}
+.ui-archive .files-grid :is(table, th:not(.row-number-heading), td:not(.row-number)) { color: var(--ui-text); }
+.ui-archive .files-grid tbody tr.selected { background: color-mix(in srgb, var(--ui-focus) 18%, var(--ui-surface)); }
+@media (max-width: 639px) {
+  .ui-archive .grid-search { flex-wrap: wrap; }
+  .ui-archive .grid-search input { flex-basis: 100%; }
+  .ui-archive .grid-subtitle { display: none; }
+  .ui-archive .ui-viewer header a { max-width: 6rem; }
+}
+/* Existing utility classes in trees, status messages and the shared PDF toolbar. */
+.ui-archive :is(.text-slate-300, .text-slate-400, .text-slate-500) { color: var(--ui-muted); }
+.ui-archive :is(.ui-accent, .text-violet-300, .text-sky-200) { color: var(--ui-focus); }
+.ui-archive :is(.text-amber-200, .text-amber-300) { color: var(--ui-warning); }
+.ui-archive .text-rose-300 { color: var(--ui-danger); }
+.ui-archive .text-emerald-300 { color: var(--ui-good); }
+.ui-archive .bg-white\/5 { background: var(--ui-subtle); }
+.ui-archive .ui-file-card .bg-white\/5 { background: var(--ui-raised); }
