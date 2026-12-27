@@ -1,0 +1,15 @@
+.semantic-shell .ui-page {
+  color-scheme: var(--ui-scheme);
+  color: var(--ui-text);
+}
+.ui-page .ui-panel {
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-panel-radius);
+}
+.ui-page .ui-muted { color: var(--ui-muted); }
+.ui-page .ui-good { color: var(--ui-good); }
+.ui-page .ui-danger { color: var(--ui-danger); }
+.ui-page .ui-subtle { background: var(--ui-subtle); }
+.ui-page .ui-options button[aria-pressed="true"] { background: var(--ui-selected); }

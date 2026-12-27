@@ -13,12 +13,12 @@ const menuCollapsed = ref(window.matchMedia('(max-width: 767px)').matches)
 const settingsOpen = ref(false)
 const previews = [
   { name: 'portal-personnel', title: 'پرسنلی', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.2a4 4 0 0 1 0 7.6M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z', description: 'نمای کلی اطلاعات کارکنان و پروفایل‌های پرسنلی.', tone: 'personnel' },
-  { name: 'portal-organization-chart', title: 'چارت سازمانی', icon: 'M9 2h6v5H9zM2 17h6v5H2zm14 0h6v5h-6zM12 7v5m-7 5v-5h14v5', description: 'نمای کلی ساختار واحدها و ارتباط آن‌ها در سازمان.', tone: 'organization' },
+  { name: 'organization-home', title: 'چارت سازمانی', icon: 'M9 2h6v5H9zM2 17h6v5H2zm14 0h6v5h-6zM12 7v5m-7 5v-5h14v5', description: 'نمای کلی ساختار واحدها و ارتباط آن‌ها در سازمان.', tone: 'organization' },
   { name: 'portal-evaluation', title: 'ارزشیابی', icon: 'M8 4H5a1 1 0 0 0-1 1v15h16V5a1 1 0 0 0-1-1h-3M9 3h6v4H9zm-1 10 3 3 5-5', description: 'نمای نمونهٔ شاخص‌ها و جمع‌بندی ارزشیابی عملکرد.', tone: 'evaluation' },
 ]
 const visiblePreviews = computed(() => previews.filter(({ name }) => canOpen({
   'portal-personnel': 'portal.personnel',
-  'portal-organization-chart': 'portal.organization_chart',
+  'organization-home': 'portal.organization_chart',
   'portal-evaluation': 'portal.evaluation',
 }[name])))
 const settingsLinks = computed(() => [

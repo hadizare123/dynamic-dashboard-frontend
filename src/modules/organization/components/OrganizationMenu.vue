@@ -1,13 +1,17 @@
 <script setup>
 import { canOpen } from '../../../api/authApi'
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
+const route = useRoute()
 const collapsed = ref(window.matchMedia('(max-width: 767px)').matches)
 function windowSmall() {
   if (window.matchMedia('(max-width: 767px)').matches) collapsed.value = true
 }
 const links = computed(() => [
   { path: canOpen('portal') ? '/systems' : '/access', label: 'انتخاب سامانه', icon: '▦' },
+  { to: { name: 'organization-home' }, label: 'خانهٔ چارت', icon: '⌂' },
   { to: { name: 'portal-organization-chart' }, label: 'ساختار سازمانی', icon: '⌘' },
+  ...(canOpen('portal.organization_chart.periods') ? [{ to: { name: 'organization-periods' }, label: 'دوره‌های سازمانی', icon: '▣' }] : []),
 ])
 </script>
 <template>
@@ -25,6 +29,12 @@ const links = computed(() => [
         </template>
       </nav>
     </aside>
-    <RouterView />
+    <div :class="route.name === 'portal-organization-chart' ? 'organization-chart-content' : ''">
+      <RouterView />
+    </div>
   </div>
 </template>
+
+<style scoped>
+.organization-chart-content { display:flex; height:100vh; height:100dvh; min-width:0; min-height:0; }
+</style>

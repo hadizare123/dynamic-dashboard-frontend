@@ -1,0 +1,14 @@
+/* Default if storage is unavailable. Keep the selected system accent. */
+:root {
+  --ui-scheme: dark;
+  --ui-surface: var(--skin-panel, #211e28);
+  --ui-text: #f1f5f9;
+  --ui-muted: #b4bfd0;
+  --ui-line: #ffffff30;
+  --ui-subtle: #ffffff0c;
+  --ui-raised: #ffffff1a;
+  --ui-focus: #7dd3fc;
+  --ui-selected: #0ea5e942;
+  --ui-good: #6ee7b7;
+  --ui-danger: #fda4af;
+}

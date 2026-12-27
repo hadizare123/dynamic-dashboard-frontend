@@ -1,0 +1,8 @@
+.ui-page .ui-table thead { background: var(--ui-raised); color: var(--ui-text); }
+.ui-page .ui-table :is(thead, th, td, tbody > tr) { border-color: var(--ui-line); }
+.ui-page .ui-table tbody tr:nth-child(even) { background: var(--ui-subtle); }
+.ui-page .ui-table tbody tr.cursor-pointer:hover { background: var(--ui-raised); }
+.ui-page .ui-table tbody tr:is([aria-selected="true"], :has(button[aria-pressed="true"])) {
+  background: var(--ui-selected);
+  color: var(--ui-text);
+}

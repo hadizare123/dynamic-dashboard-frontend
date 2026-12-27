@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { apiFetch } from '../api/authApi'
 
 const endpoint = '/api/admin/record-groups'
-const blank = () => ({ id: null, formCode: '', ruleText: '' })
+const blank = () => ({ id: null, title: '', formCode: '', ruleText: '' })
 const group = ref(blank())
 const formTitle = ref('')
 const groups = ref([])
@@ -62,8 +62,8 @@ async function saveGroup() {
   if (busy.value) return
   error.value = notice.value = ''
   const { id, ...payload } = group.value
-  if (!payload.formCode || !payload.ruleText.trim()) {
-    error.value = 'فرم را انتخاب کنید و متن محدودیت را بنویسید.'
+  if (!payload.title.trim() || !payload.formCode || !payload.ruleText.trim()) {
+    error.value = 'عنوان گروه، فرم و متن محدودیت را وارد کنید.'
     return
   }
   if (codePointCount(payload.ruleText) > 100000) { error.value = 'متن محدودیت بیش از حد طولانی است.'; return }
@@ -149,16 +149,24 @@ onBeforeUnmount(stopPicker)
     <h1 class="mb-4 text-xl font-bold">گروه رکوردها</h1>
     <form class="panel grid gap-4" @submit.prevent="saveGroup">
       <h2 class="font-bold">{{ group.id ? `ویرایش گروه شمارهٔ ${group.id}` : 'تعریف گروه رکورد' }}</h2>
+      <label class="grid gap-2">
+        <span>عنوان گروه رکورد <span class="required-mark" aria-hidden="true">*</span></span>
+        <input v-model="group.title" type="text" maxlength="200" required :disabled="busy" placeholder="مثلاً رکوردهای ثبت‌شده توسط کاربر" />
+      </label>
       <div class="flex flex-wrap items-center gap-2">
-        <button type="button" :disabled="busy" @click="openPicker">انتخاب فرم</button>
+        <button type="button" :disabled="busy" @click="openPicker">انتخاب فرم <span class="required-mark" aria-hidden="true">*</span></button>
         <span v-if="formTitle">{{ formTitle }}</span>
         <code v-if="group.formCode" dir="ltr" class="break-all">{{ group.formCode }}</code>
       </div>
       <label class="grid gap-2">
-        متن محدودیت رکورد
+        <span>متن محدودیت رکورد <span class="required-mark" aria-hidden="true">*</span></span>
         <textarea v-model="group.ruleText" rows="6" required :disabled="busy" aria-describedby="record-rule-note" />
       </label>
-      <p id="record-rule-note" class="hint">این متن فقط ذخیره می‌شود؛ اجرا نمی‌شود و دسترسی به رکوردها را تغییر نمی‌دهد.</p>
+      <p v-if="group.formCode === 'archive.documents'" id="record-rule-note" class="hint">
+        شرط برای پرونده‌های پرسنل اعمال می‌شود؛ نمونه: <code dir="ltr">user_id = @user_id@</code>.
+        فقط عبارت شرط پس از WHERE را وارد کنید؛ چند گروه با OR ترکیب می‌شوند.
+      </p>
+      <p v-else id="record-rule-note" class="hint">برای این فرم، متن فقط ذخیره می‌شود و هنوز بر دسترسی رکوردها اثر ندارد.</p>
       <div class="flex flex-wrap gap-2">
         <button data-action="create" type="submit" class="primary" :disabled="busy || groupsPending">{{ group.id ? 'ذخیرهٔ تغییرات' : 'ثبت گروه' }}</button>
         <button type="button" :disabled="busy" @click="reset">{{ group.id ? 'لغو ویرایش' : 'پاک کردن فرم' }}</button>
@@ -177,6 +185,7 @@ onBeforeUnmount(stopPicker)
       <ul class="divide-y divide-slate-500/30">
         <li v-for="row in groups" :key="row.id" class="flex flex-wrap items-center gap-2 py-2">
           <span class="hint">#{{ row.id }}</span>
+          <strong>{{ row.title }}</strong>
           <code dir="ltr" class="break-all">{{ row.formCode }}</code>
           <div class="ms-auto flex gap-2">
             <button data-action="edit" type="button" :disabled="busy || groupsPending" @click="editGroup(row.id)">ویرایش</button>
@@ -232,4 +241,5 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .results { max-height: 45vh; overflow: auto; }
 .hint { color: #b2c1d4; font-size: .85rem; }
 .error { color: #fda4af; }
+.required-mark { color: #fb7185; font-weight: 700; }
 </style>

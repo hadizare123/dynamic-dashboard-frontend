@@ -1,0 +1,9 @@
+/* Vue Teleport places this shared dialog outside #app. */
+body:has(.semantic-shell) > .access-delete-dialog { color-scheme: var(--ui-scheme); }
+body:has(.semantic-shell) > .access-delete-dialog > div {
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+body:has(.semantic-shell) > .access-delete-dialog [class*="border-white"] { border-color: var(--ui-line); }
+body:has(.semantic-shell) > .access-delete-dialog :is(.text-slate-400, .text-slate-200) { color: var(--ui-muted); }
+body:has(.semantic-shell) > .access-delete-dialog :is(.text-rose-400, .text-rose-300, [data-action="delete"]) { color: var(--ui-danger) !important; }

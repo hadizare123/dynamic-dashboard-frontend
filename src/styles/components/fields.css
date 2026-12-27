@@ -1,0 +1,14 @@
+.ui-page .ui-field {
+  display: block;
+  width: 100%;
+  min-height: var(--ui-field-height);
+  padding: var(--ui-field-padding);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-field-radius);
+  background-color: var(--entry-background, var(--ui-surface));
+  color: var(--ui-text);
+}
+.ui-page .ui-field::placeholder { color: var(--ui-muted); }
+.ui-page .ui-field option { background: var(--ui-surface); color: var(--ui-text); }
+.ui-page .ui-field:focus-visible { outline: var(--ui-focus-width) solid var(--ui-focus); outline-offset: 1px; }
+.ui-page .ui-field:disabled { cursor: not-allowed; }

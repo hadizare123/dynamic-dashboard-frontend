@@ -1,0 +1,14 @@
+/* Legacy global data-action utilities are !important until all routes migrate. */
+#app .ui-page :is(.ui-primary, [data-action="create"]) {
+  background: var(--ui-primary) !important;
+  border-color: var(--ui-primary) !important;
+  color: var(--ui-on-primary) !important;
+}
+#app .ui-page :is(.ui-primary, [data-action="create"]):not(:disabled):hover {
+  background: var(--ui-primary-hover) !important;
+  border-color: var(--ui-primary-hover) !important;
+}
+.semantic-shell .ui-page [data-action="edit"] { color: var(--ui-focus) !important; }
+.semantic-shell .ui-page [data-action="delete"] { color: var(--ui-danger) !important; }
+.ui-page button:focus-visible { outline-color: var(--ui-focus); }
+.ui-page button.border:not(:disabled, [data-action]):hover { background: var(--ui-raised); }

@@ -1,0 +1,7 @@
+/* Opt-in bridge only for templates still using dark Tailwind utilities. */
+.ui-page.ui-legacy [class*="border-white"] { border-color: var(--ui-line); }
+.ui-page.ui-legacy :is(.text-gray-400, .text-gray-300) { color: var(--ui-muted); }
+.ui-page.ui-legacy :is(h1, span[class~="text-white"]) { color: var(--ui-text); }
+.ui-page.ui-legacy .text-sky-300 { color: var(--ui-focus); }
+.ui-page.ui-legacy :is(.text-emerald-300, .text-emerald-200) { color: var(--ui-good); }
+.ui-page.ui-legacy :is(.text-rose-400, .text-red-200) { color: var(--ui-danger); }

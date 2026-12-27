@@ -1,0 +1,10 @@
+:root {
+  --ui-primary: #047857;
+  --ui-primary-hover: #065f46;
+  --ui-on-primary: #fff;
+  --ui-panel-radius: 1rem;
+  --ui-field-radius: .8rem;
+  --ui-field-height: 3rem;
+  --ui-field-padding: .8rem 1rem;
+  --ui-focus-width: 2px;
+}

@@ -1,4 +1,6 @@
 import { documentRoutes } from '../modules/documents/routes'
+import { organizationRoutes } from '../modules/organization/routes'
+import { personnelRoutes } from '../modules/personnel/routes'
 import { createRouter, createWebHistory } from 'vue-router'
 import MainView from '../views/MainView.vue'
 import { apiFetch, canOpen, isAdministrator, sessionUser } from '../api/authApi'
@@ -6,7 +8,10 @@ import { apiFetch, canOpen, isAdministrator, sessionUser } from '../api/authApi'
 const resourceByRoute = {
   systems: 'portal',
   'portal-personnel': 'portal.personnel',
+  'personnel-information': 'portal.personnel.information',
   'portal-organization-chart': 'portal.organization_chart',
+  'organization-home': 'portal.organization_chart',
+  'organization-periods': 'portal.organization_chart.periods',
   'portal-evaluation': 'portal.evaluation',
   'portal-users': 'portal.settings.users',
   'portal-roles': 'portal.settings.roles',
@@ -26,8 +31,6 @@ const routes = [
   { path: '/access', name: 'access-landing', component: () => import('../views/AccessLanding.vue'), meta: { standalone: true } },
   { path: '/systems', component: () => import('../views/SystemsView.vue'), meta: { standalone: true, portal: true, systemCode: 'portal' }, children: [
     { path: '', name: 'systems' },
-    { path: 'personnel', name: 'portal-personnel', component: () => import('../views/SystemPreviewView.vue'), props: { kind: 'personnel' }, meta: { portalPreview: true } },
-    { path: 'organization-chart', name: 'portal-organization-chart', component: () => import('../views/SystemPreviewView.vue'), props: { kind: 'organization' }, meta: { portalPreview: true } },
     { path: 'evaluation', name: 'portal-evaluation', component: () => import('../views/SystemPreviewView.vue'), props: { kind: 'evaluation' }, meta: { portalPreview: true } },
     { path: 'settings/users', name: 'portal-users', component: () => import('../views/UserSettingsView.vue'), meta: { requiresAdmin: true, portalSettings: true } },
     { path: 'settings/roles', name: 'portal-roles', component: () => import('../views/RoleSettingsView.vue'), meta: { requiresAdmin: true, portalSettings: true } },
@@ -36,6 +39,8 @@ const routes = [
     { path: 'settings/user-roles', redirect: { name: 'portal-users' } },
   ] },
   ...documentRoutes,
+  ...organizationRoutes,
+  ...personnelRoutes,
   { path: '/admin/users', redirect: { name: 'portal-users' } },
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
   { path: '/admin/dashboard-design', name: 'dashboard-design', component: () => import('../views/DashboardDesign.vue'), meta: { requiresAdmin: true, systemCode: 'dashboard' } },

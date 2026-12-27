@@ -1,3 +1,5 @@
+@import './styles/index.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -22,7 +24,7 @@
 }
 :root[data-theme="light"] .systems-shell [data-action="edit"] { color: #075985 !important; }
 :root[data-theme="light"] .systems-shell [data-action="delete"] { color: #9f1239 !important; }
-:root[data-theme="light"] .app-shell:not(.systems-shell) [data-action="create"] {
+:root[data-theme="light"] .app-shell:not(.systems-shell, .semantic-shell) [data-action="create"] {
   filter: invert(1) hue-rotate(180deg);
 }
 
@@ -181,26 +183,84 @@
 [data-theme="light"] .portal .text-amber-200 { color: #884406; }
 [data-theme="light"] .portal .text-emerald-300 { color: #047857; }
 
-[data-theme="light"] .app-shell:not(.systems-shell) {
+[data-theme="light"] .app-shell:not(.systems-shell, .semantic-shell) {
   filter: invert(1) hue-rotate(180deg);
   --skin-panel: #000;
 }
-:root[data-theme="light"][data-color] .app-shell:not(.systems-shell) {
+[data-theme="light"] .app-shell.archive-home-shell {
+  filter: none;
+}
+:root[data-theme="light"] .app-shell.personnel-information-shell {
+  filter: none;
+  --skin-text: #182440 !important;
+  --skin-panel: var(--light-panel, #ffffff) !important;
+  --skin-raised: color-mix(in srgb, var(--system-color, #3b82f6) 9%, white) !important;
+  --skin-control: color-mix(in srgb, var(--system-color, #3b82f6) 13%, white) !important;
+  --skin-field: #ffffff !important;
+  --skin-line: color-mix(in srgb, var(--system-color, #3b82f6) 35%, #a2adbf) !important;
+  --skin-accent: color-mix(in srgb, var(--system-color, #3b82f6) 35%, #101825) !important;
+  --skin-muted: #45516a !important;
+}
+:root[data-theme="light"] .app-shell.personnel-information-shell aside[class*="bg-[#211e28]"] {
+  background: #211e28 !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(255, 255, 255, .1) !important;
+}
+:root[data-theme="light"] .app-shell.archive-home-shell aside:has(> #archive-nav) {
+  filter: none;
+}
+:root[data-theme="light"][data-color] .app-shell:not(.systems-shell, .semantic-shell) {
   --panel-offset: 255 - .426 * r - 1.43 * g - .144 * b;
   --skin-panel: rgb(from var(--light-panel) calc(r + var(--panel-offset)) calc(g + var(--panel-offset)) calc(b + var(--panel-offset)));
 }
-[data-theme="light"] .app-shell:not(.systems-shell) :is(aside.sticky, aside:has(> #archive-nav)) {
+[data-theme="light"] .app-shell:not(.systems-shell, .semantic-shell) :is(aside.sticky, aside:has(> #archive-nav)) {
   filter: invert(1) hue-rotate(180deg);
   background: #211e28 !important;
 }
 :root[data-theme="light"][data-color] .app-shell:not(.systems-shell) :is(aside.sticky, aside:has(> #archive-nav)) {
   background: color-mix(in srgb, var(--system-color) 15%, #19212d) !important;
 }
-[data-theme="light"] .app-shell:not(.systems-shell) :is(img, video, iframe, object, canvas, .chart-swatch, .archive-folder-icon, .archive-file-icon) {
+[data-theme="light"] .app-shell:not(.systems-shell, .semantic-shell) :is(img, video, iframe, object, canvas, .chart-swatch, .archive-folder-icon, .archive-file-icon) {
   filter: invert(1) hue-rotate(180deg);
 }
 [data-theme="light"] .app-shell:not(.systems-shell) dialog :is(img, video, iframe, object, canvas, .chart-swatch) {
   filter: none;
+}
+
+:root {
+  --entry-background: color-mix(in srgb, var(--skin-panel, #24212d) 82%, #090c13);
+  --entry-shadow: inset 4px 5px 10px #0008, inset -3px -3px 7px #ffffff0a, 0 1px 0 #ffffff08;
+  --entry-focus-shadow: inset 4px 5px 10px #0006, inset -2px -2px 5px #ffffff0a, 0 0 0 3px color-mix(in srgb, var(--system-color, #3887dc) 25%, transparent);
+}
+:root[data-theme="light"] #app {
+  --entry-background: color-mix(in srgb, var(--light-panel, #f7f9fd) 86%, #aab9cb);
+  --entry-shadow: inset 4px 5px 10px #32485c35, inset -3px -3px 7px #ffffffaa, 0 1px 0 #ffffffa0;
+  --entry-focus-shadow: inset 4px 5px 10px #32485c30, inset -3px -3px 7px #ffffffaa, 0 0 0 3px color-mix(in srgb, var(--system-color, #3887dc) 25%, transparent);
+}
+:root[data-theme="light"] .app-shell:not(.systems-shell, .semantic-shell):not(.archive-home-shell) {
+  --entry-background: color-mix(in srgb, var(--skin-panel, #24212d) 82%, #090c13);
+  --entry-shadow: inset 4px 5px 10px #ffffff65, inset -3px -3px 7px #00000020, 0 1px 0 #00000010;
+  --entry-focus-shadow: inset 4px 5px 10px #ffffff55, inset -2px -2px 5px #00000020, 0 0 0 3px #619ac855;
+}
+:root :is(#app, body > dialog) :is(input:not([type]), input[type="text"], input[type="search"], input[type="password"], input[type="email"], input[type="number"], input[type="tel"], input[type="url"], input[type="date"], input[type="datetime-local"], input[type="time"], input[type="month"], input[type="week"], textarea:not(.sql-editor textarea), select),
+:root #app :is(.sql-editor, .org-page .search-field) {
+  background-color: var(--entry-background);
+  box-shadow: var(--entry-shadow);
+}
+:root :is(#app, body > dialog) :is(input:not([type]), input[type="text"], input[type="search"], input[type="password"], input[type="email"], input[type="number"], input[type="tel"], input[type="url"], input[type="date"], input[type="datetime-local"], input[type="time"], input[type="month"], input[type="week"], textarea:not(.sql-editor textarea), select):focus,
+:root #app :is(.sql-editor, .org-page .search-field):focus-within {
+  box-shadow: var(--entry-focus-shadow);
+}
+:root #app .org-page .search-field input {
+  background: transparent;
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  :root :is(#app, body > dialog) :is(input, textarea, select),
+  :root #app :is(.sql-editor, .org-page .search-field) {
+    background-color: revert;
+    box-shadow: none;
+  }
 }
 
 
@@ -434,4 +494,110 @@ css
   border-radius: 1.5rem;
   padding: 1.5rem;
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+
+:root .selected-record-details {
+  width: 100%;
+  margin: 0 0 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border-color, #64748b);
+  border-radius: 1rem;
+  background: var(--surface-color, rgba(30, 41, 59, 0.82));
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+}
+
+:root .selected-record-details--above-grid {
+  order: -1;
+}
+
+:root .app-shell main div:has(> .selected-record-details) {
+  display: flex;
+  flex-direction: column;
+}
+
+:root .app-shell main div:has(> .selected-record-details) > .selected-record-details--above-grid {
+  order: -1;
+}
+
+:root .app-shell main div:has(.selected-record-details--above-grid):has(table) {
+  display: flex;
+  flex-direction: column;
+}
+
+:root .app-shell main div:has(.selected-record-details--above-grid):has(table) > .selected-record-details--above-grid {
+  order: -1;
+}
+
+:root .app-shell main *:has(> .selected-record-details--above-grid) {
+  display: flex;
+  flex-direction: column;
+}
+
+:root .app-shell main *:has(> .selected-record-details--above-grid) > .selected-record-details--above-grid {
+  order: -10;
+}
+
+:root .selected-record-details__title {
+  margin-bottom: 0.75rem;
+  font-weight: 700;
+  color: var(--text-color, inherit);
+}
+
+:root .selected-record-details__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.65rem 1rem;
+  color: var(--muted-text-color, inherit);
+}
+
+/* Light button colors are only for shells without the invert filter.
+   In filtered shells, keep each control's original background and text. */
+:root[data-theme="light"] .app-shell:is(.systems-shell, .archive-home-shell) main :is(button, .button, .action-button) {
+  filter: none !important;
+  background: #f8fafc !important;
+  border-color: #94a3b8 !important;
+  color: #1e293b !important;
+  text-shadow: none !important;
+}
+
+:root[data-theme="light"] .app-shell:is(.systems-shell, .archive-home-shell) main :is(button, .button, .action-button):not(:disabled):hover {
+  background: #e2e8f0 !important;
+  border-color: #64748b !important;
+  color: #0f172a !important;
+}
+
+:root[data-theme="light"] .app-shell:is(.systems-shell, .archive-home-shell) main button:is([data-action="create"], .create-button, [type="submit"]) {
+  background: #059669 !important;
+  border-color: #059669 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme="light"] .app-shell:is(.systems-shell, .archive-home-shell) main button:is([data-action="create"], .create-button, [type="submit"]):not(:disabled):hover {
+  background: #10b981 !important;
+  border-color: #10b981 !important;
+  color: #ffffff !important;
+}
+:root input[type="date"] {
+  direction: rtl;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+:root input[type="date"]::-webkit-datetime-edit {
+  direction: rtl;
+  text-align: right;
+}
+
+:root input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.85;
+  cursor: pointer;
+}
+:root .selected-record-details:not(.selected-record-details--top) {
+  display: none !important;
+}
+
+:root .selected-record-details--top {
+  width: 100%;
+  margin: 0 0 1rem;
 }

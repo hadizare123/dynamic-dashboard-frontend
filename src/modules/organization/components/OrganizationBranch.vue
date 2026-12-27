@@ -1,6 +1,5 @@
 <script setup>
 import { computed, inject } from 'vue'
-import { appointments } from '../data/sample'
 import { appointmentStatus } from '../appointmentDates'
 import OrgPortrait from './OrgPortrait.vue'
 const props = defineProps({
@@ -8,7 +7,7 @@ const props = defineProps({
   onPath: Boolean,
   searchTarget: Boolean,
 })
-const { toggle, show, today } = inject('organizationCards')
+const { toggle, show, addNode, canCreate, today, appointments } = inject('organizationCards')
 const isUnit = computed(() => props.item.node.kind === 'unit')
 const holders = computed(() => (appointments[props.item.node.id] ?? [])
   .filter(appointment => appointmentStatus(appointment, today.value) === 'current'))
@@ -28,7 +27,7 @@ function profile(event) {
       <svg class="unit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
         <path d="M3 9h18v11H3zM7 9V5l5-2 5 2v4M8 13h2m4 0h2m-8 3h2m4 0h2" />
       </svg>
-      <span class="unit-caption"><small>واحد سازمانی</small><strong :title="item.node.title">{{ item.node.title }}</strong></span>
+      <span class="unit-caption"><small>واحد سازمانی<span v-if="item.node.code"> · کد: <bdi>{{ item.node.code }}</bdi></span></small><strong :title="item.node.title">{{ item.node.title }}</strong></span>
     </button>
     <button v-if="!isUnit && person" type="button" class="face" aria-haspopup="dialog" :aria-label="`انتصاب‌های ${item.node.title}`" @click="profile">
       <OrgPortrait :person="person" class="mini" />
@@ -39,11 +38,14 @@ function profile(event) {
         <strong>{{ person?.name || 'بدون متصدی فعلی' }}</strong>
         <span v-if="extraCount" class="holders-badge" dir="ltr" aria-hidden="true">+{{ extraCount.toLocaleString('fa-IR') }}</span>
       </span>
-      <small>{{ item.node.title }}</small>
+      <small :title="item.node.title">{{ item.node.title }}</small>
+      <small v-if="item.node.code">کد: <bdi>{{ item.node.code }}</bdi></small>
     </button>
     <button v-if="expandable" class="switch" type="button" :aria-expanded="item.open"
       :aria-label="`${item.open ? 'جمع کردن' : 'باز کردن'} ${item.node.title}`"
-      @click="toggle(item)">{{ item.open ? '−' : '+' }}</button>
+      @click="toggle(item)">{{ item.open ? '▴' : '▾' }}</button>
+    <button v-if="canCreate" class="add-node" :class="item.side < 0 ? 'add-node-left' : 'add-node-right'" type="button" :aria-label="`درج زیرمجموعه برای ${item.node.title}`"
+      title="درج زیرمجموعه" @click="addNode(item, $event.currentTarget)">+</button>
   </li>
 </template>
 <style scoped>
@@ -62,6 +64,10 @@ function profile(event) {
 .org-node .face { position:absolute; left:13px; top:13px; border-radius:50%; }
 .mini { width:52px; height:52px; }
 .org-node .switch { position:absolute; bottom:-16px; left:calc(50% - 14px); width:28px; height:28px; border:2px solid #153048; border-radius:50%; background:#dffaf2; color:#006e59; font-size:20px; line-height:22px; }
+.org-node .add-node { position:absolute; top:calc(50% - 14px); width:28px; height:28px; border:2px solid #153048; border-radius:50%; background:#dffaf2; color:#006e59; font-size:20px; line-height:22px; }
+.org-node .add-node-left { left:-15px; }
+.org-node .add-node-right { right:-15px; }
+.org-node .add-node:hover { color:white; background:#147c73; }
 .expanded .switch,.switch:hover { color:white; background:#147c73; }
 .unit-node { border:2px dashed #d5a64e; border-radius:7px; background:#fff5d9; }
 .unit-node:hover,.unit-node.expanded { border-color:#be8121; background:#ffedbd; }

@@ -1,0 +1,13 @@
+:root[data-theme="light"] {
+  --ui-scheme: light;
+  --ui-surface: var(--light-panel, #fff);
+  --ui-text: #182440;
+  --ui-muted: #475569;
+  --ui-line: #b6c4d8;
+  --ui-subtle: #1e3a630a;
+  --ui-raised: #1e3a6317;
+  --ui-focus: #075985;
+  --ui-selected: #38bdf83d;
+  --ui-good: #065f46;
+  --ui-danger: #9f1239;
+}

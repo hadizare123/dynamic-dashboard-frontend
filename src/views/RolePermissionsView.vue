@@ -2,14 +2,30 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import AccessDeleteDialog from '../components/AccessDeleteDialog.vue'
+import RoleRecordGroups from '../components/RoleRecordGroups.vue'
 import { adminRequest } from '../api/accessAdminApi'
 
 const roles = ref([]), users = ref([]), resources = ref([])
 const roleId = ref(null), formId = ref(null), userId = ref(null), systemId = ref(null)
+const activeTab = ref('resources')
+const tabs = [
+  { id: 'resources', title: 'مجوزهای منابع', description: 'تنظیم دسترسی نقش‌ها', icon: 'M12 3 4 6v6q0 5 8 9 8-4 8-9V6Z M8 12l3 3 5-6' },
+  { id: 'groups', title: 'گروه‌های رکورد', description: 'تعیین محدوده داده‌ها', icon: 'M3 7l9-4 9 4-9 4Z M3 12l9 4 9-4 M3 17l9 4 9-4' },
+  { id: 'preview', title: 'پیش‌نمایش دسترسی', description: 'بررسی دسترسی کاربر', icon: 'M2 12Q12 -3 22 12 12 27 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0' },
+]
+function navigateTabs(event, index) {
+  const count = tabs.length
+  const target = { ArrowLeft: (index + 1) % count, ArrowRight: (index + count - 1) % count, Home: 0, End: count - 1 }[event.key]
+  if (target === undefined) return
+  event.preventDefault()
+  activeTab.value = tabs[target].id
+  event.currentTarget.parentElement.children[target].focus()
+}
 const userQuery = ref(''), userSearchBusy = ref(false), userSearchError = ref(''), userSearched = ref(false)
 const userDialog = ref(null), selectedUser = ref(null)
 let userSearchRequest = 0, previewRequest = 0
 const baseline = ref(new Map()), pending = ref(new Map()), preview = ref(null)
+const groupsDirty = ref(false), groupsBusy = ref(false)
 const query = ref(''), roleQuery = ref(''), includeInactive = ref(false)
 const expandedResources = ref(new Set())
 const busy = ref(false), previewBusy = ref(false), error = ref(''), notice = ref(''), previewError = ref('')
@@ -99,7 +115,7 @@ const clearDisabled = computed(() => !selectedRole.value || busy.value || previe
 const visibleRoles = computed(() => roles.value.filter(r => `${r.title} ${r.code}`.toLowerCase().includes(roleQuery.value.trim().toLowerCase())))
 const decisions = computed(() => new Map((preview.value?.decisions ?? []).map(d => [d.resourceId, d])))
 const previewRoles = computed(() => new Map((preview.value?.roles ?? []).map(r => [r.roleId, r.title])))
-const previewRows = computed(() => visibleRows.value.filter(r => {
+const previewRows = computed(() => tree.value.filter(r => {
   const d = decisions.value.get(r.resourceId)
   return d && d.effectiveLevel > 0
 }))
@@ -151,7 +167,7 @@ async function load() {
   finally { busy.value = false }
 }
 async function chooseRole(id) {
-  if (busy.value || pending.value.size || id === roleId.value) return
+  if (busy.value || groupsBusy.value || groupsDirty.value || pending.value.size || id === roleId.value) return
   busy.value = true; error.value = ''; notice.value = ''
   try { const rows = await adminRequest(`/roles/${id}/permissions`); setBaseline(rows); roleId.value = id }
   catch (e) { error.value = e.message }
@@ -246,34 +262,47 @@ async function loadPreview() {
 }
 function blocker(d) { return index.value.get(d.blockedByResourceId)?.title ?? 'والد ناموجود' }
 function sources(d) { return d.sourceRoleIds.map(id => previewRoles.value.get(id)).filter(Boolean).join('، ') }
-onBeforeRouteLeave(() => !pending.value.size || window.confirm('تغییرات ذخیره نشده‌اند. از صفحه خارج می‌شوید؟'))
+onBeforeRouteLeave(() => !groupsBusy.value && (!(pending.value.size || groupsDirty.value) || window.confirm('تغییرات ذخیره نشده‌اند. از صفحه خارج می‌شوید؟')))
 onMounted(load)
 </script>
 
 <template>
   <main class="users-page permissions-page">
-    <header>
+    <header class="permission-heading">
       <h1>مجوزهای نقش‌ها</h1>
-      </header>
-    <div class="actions top-actions"><button type="button" :disabled="busy || previewBusy || !!pending.size" @click="load">بازخوانی فهرست‌ها و مجوزها</button></div>
+      <button v-if="activeTab === 'resources'" type="button" :disabled="busy || previewBusy || groupsBusy || groupsDirty || !!pending.size" @click="load">بازخوانی مجوزها</button>
+    </header>
+    <div class="permission-tabs" role="tablist" aria-label="مدیریت دسترسی" dir="rtl">
+      <button v-for="(tab, index) in tabs" :key="tab.id" type="button" role="tab"
+        :id="'tab-' + tab.id" :aria-controls="'panel-' + tab.id"
+        :aria-selected="activeTab === tab.id" :tabindex="activeTab === tab.id ? 0 : -1"
+        @click="activeTab = tab.id" @keydown="navigateTabs($event, index)">
+        <span class="tab-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="tab.icon" /></svg></span>
+        <span class="tab-text">
+          <span class="tab-title">{{ tab.title }}</span>
+          <span class="tab-description">{{ tab.description }}</span>
+          <span v-if="tab.id === 'resources' && pending.size" class="tab-pending">{{ pending.size.toLocaleString('fa-IR') }} تغییر ذخیره‌نشده</span>
+        </span>
+      </button>
+    </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="success" role="status">{{ notice }}</p>
     <p v-if="busy" role="status">در حال پردازش…</p>
     <p v-if="!busy && !resources.length" class="hint">منبعی ثبت نشده است. ابتدا همگام‌سازی شناسنامهٔ فاز دو را انجام دهید.</p>
 
-    <div class="users-layout">
+    <div v-show="activeTab !== 'preview'" class="users-layout">
       <section class="skin-panel" aria-labelledby="permission-roles">
         <h2 id="permission-roles">انتخاب نقش</h2>
         <label>جست‌وجوی نقش<input v-model="roleQuery" type="search" placeholder="عنوان یا کد نقش" /></label>
         <p v-if="!busy && !visibleRoles.length" class="hint">نقشی برای نمایش یافت نشد.</p>
         <div class="role-list" aria-label="فهرست نقش‌ها">
           <button v-for="role in visibleRoles" :key="role.roleId" type="button" :aria-pressed="roleId === role.roleId"
-            :disabled="busy || !!pending.size" @click="chooseRole(role.roleId)">{{ role.title }} <small dir="ltr">{{ role.code }}</small></button>
+            :disabled="busy || groupsBusy || groupsDirty || !!pending.size" @click="chooseRole(role.roleId)">{{ role.title }} <small dir="ltr">{{ role.code }}</small></button>
         </div>
-        <p v-if="pending.size" class="hint">برای انتخاب نقش دیگر، تغییرات را ذخیره یا لغو کنید.</p>
+        <p v-if="pending.size || groupsDirty" class="hint">برای انتخاب نقش دیگر، تغییرات را ذخیره یا لغو کنید.</p>
       </section>
-      <section class="skin-panel" aria-labelledby="permission-editor">
-        <h2 id="permission-editor">منابع و سطح مجوز</h2>
+      <section v-show="activeTab === 'resources'" id="panel-resources" role="tabpanel" class="skin-panel" aria-labelledby="tab-resources">
+        <h2>منابع و سطح مجوز <span v-if="selectedRole">· {{ selectedRole.title }}</span></h2>
         <div class="filters">
           <label>محدودهٔ نمایش<select v-model="formId" :disabled="busy"><option :value="null">همهٔ منابع</option><option v-for="form in forms" :key="form.resourceId" :value="form.resourceId">{{ ancestry(form.resourceId).at(-1)?.title }} — {{ form.title }}</option></select></label>
           <label>جست‌وجوی منابع<input v-model="query" type="search" placeholder="عنوان یا کد منبع" /></label>
@@ -329,11 +358,15 @@ onMounted(load)
           </div>
         </template>
       </section>
+      <section v-show="activeTab === 'groups'" id="panel-groups" role="tabpanel" class="skin-panel" aria-labelledby="tab-groups">
+        <h2>تخصیص گروه‌های رکورد <span v-if="selectedRole">· {{ selectedRole.title }}</span></h2>
+        <RoleRecordGroups :role-id="roleId" :resources="resources" @dirty-change="groupsDirty = $event" @busy-change="groupsBusy = $event" />
+      </section>
     </div>
 
-    <section class="skin-panel preview" aria-labelledby="permission-preview">
+    <section v-show="activeTab === 'preview'" id="panel-preview" role="tabpanel" class="skin-panel preview" aria-labelledby="tab-preview">
       <h2 id="permission-preview">پیش‌نمایش دسترسی مؤثر کاربر</h2>
-      <p>فقط منابع قابل دسترسی بر اساس مجوزهای ذخیره‌شده و فیلترهای بالای صفحه نمایش داده می‌شوند.</p>
+      <p>نام یا کد کاربر را وارد کنید و Enter بزنید. فقط دسترسی‌های ذخیره‌شدهٔ کاربر نمایش داده می‌شوند.</p>
       <div class="actions form-actions">
         <label>جست‌وجوی کاربر<input v-model="userQuery" type="search" maxlength="100" placeholder="نام کاربری یا کد کاربر" @keydown.enter.prevent="searchUsers" /></label>
         <button type="button" :disabled="!userQuery.trim() || userSearchBusy || previewBusy || busy" @click="searchUsers">{{ userSearchBusy ? 'در حال جست‌وجو…' : 'جست‌وجو' }}</button>
@@ -389,11 +422,33 @@ onMounted(load)
 <style scoped>
 .permissions-page .users-layout { grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 16px; }
 .permissions-page .skin-panel { min-width: 0; }
-.permissions-page .preview { margin-top: 18px; border: 1px solid #454052; border-radius: 18px; padding: 24px; background: #24212d; }
-.permissions-page .top-actions, .permissions-page .roles-summary { margin-bottom: 14px; }
+.permission-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; min-height:46px; margin-bottom:16px; }
+.permission-tabs, .permissions-page .preview { background:var(--access-panel); border:1px solid var(--access-line); border-radius:16px; }
+.permission-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:8px; margin-bottom:18px; }
+.permissions-page .permission-tabs button[role=tab] { position:relative; display:flex; align-items:center; justify-content:flex-start; gap:12px; min-width:0; min-height:76px; padding:12px 16px; text-align:right; border:1px solid transparent; border-radius:11px; background:transparent; color:var(--access-text); cursor:pointer; transition:background .18s, border-color .18s; }
+.permissions-page .permission-tabs button[role=tab]:hover { background:var(--access-selection); }
+.permissions-page .permission-tabs button[aria-selected=true] { background:var(--access-selection); border-color:color-mix(in srgb, var(--access-accent) 55%, transparent); box-shadow:inset 0 -3px var(--access-accent); }
+.tab-icon { display:grid; place-items:center; flex:none; width:42px; height:42px; border-radius:11px; background:var(--access-raised); color:var(--access-muted); }
+button[aria-selected=true] .tab-icon { background:color-mix(in srgb, var(--access-accent) 20%, var(--access-panel)); color:var(--access-accent); }
+.tab-text { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.tab-title { font-size:14px; font-weight:700; }
+.tab-description { color:var(--access-muted); font-size:12px; line-height:1.5; }
+.tab-pending { color:var(--access-warning); font-size:11px; }
+.permissions-page h2 span { color:var(--access-accent); overflow-wrap:anywhere; }
+.permissions-page .preview { padding:24px; }
+.preview > p { margin-block:10px; color:var(--access-muted); }
+.preview .form-actions label { flex:1 1 240px; min-width:0; }
+.permissions-page .roles-summary { margin-bottom:14px; }
+@media (max-width:720px) {
+  .permissions-page .permission-tabs button[role=tab] { flex-direction:column; justify-content:center; text-align:center; padding:10px 4px; gap:6px; }
+  .tab-icon { width:34px; height:34px; }
+  .tab-title { font-size:12px; }
+  .tab-description { display:none; }
+  .permissions-page .users-layout > .skin-panel { padding:14px; }
+}
 .role-list { display: grid; gap: 8px; margin-top: 12px; max-height: 340px; overflow: auto; padding: 3px; }
 .role-list button { text-align: start; overflow-wrap: anywhere; }
-.role-list button[aria-pressed='true'] { border-color: #818cf8; background: #6366f130; }
+.role-list button[aria-pressed='true'] { border-color:var(--access-accent); background:var(--access-selection); font-weight:700; }
 .role-list small { text-align: right; }
 .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .system-grant { min-width: 0; padding: 10px 12px; margin: 12px 0; border: 1px solid var(--skin-border, #536078); border-radius: 10px; }
@@ -402,7 +457,7 @@ onMounted(load)
 .inactive-toggle, .form-actions { margin: 12px 0; }
 .permissions-page button.clear-permissions:not(:disabled) { color: #e05165; border-color: #e05165; }
 .tree-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.user-search-dialog { width: min(27rem, calc(100vw - 2rem)); max-height: min(80dvh, 35rem); margin: auto; padding: 20px; border: 1px solid var(--skin-line, #625970); border-radius: 16px; background: var(--skin-panel, #24212d); color: #f1f5f9; }
+.user-search-dialog { width: min(27rem, calc(100vw - 2rem)); max-height: min(80dvh, 35rem); margin: auto; padding: 20px; border: 1px solid var(--access-line); border-radius: 16px; background: var(--access-panel); color: var(--access-text); }
 .user-search-dialog::backdrop { background: #0009; }
 .user-search-dialog h3 { font-weight: 700; font-size: 1.1rem; }
 .user-search-dialog p { margin: 10px 0; }

@@ -2,11 +2,17 @@
 import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref } from 'vue'
 import { layoutChart } from '../chartLayout'
 import OrganizationBranch from '../components/OrganizationBranch.vue'
+import OrganizationNodeForm from '../components/OrganizationNodeForm.vue'
 import OrgPortrait from '../components/OrgPortrait.vue'
-import { appointments, organization, searchPeople } from '../data/sample'
-import { appointmentStatus, businessDate, formatAppointmentDate, statusLabels } from '../appointmentDates'
+import { apiFetch, canOpen } from '../../../api/authApi'
+import { buildChart, searchChart } from '../chartData'
+import { appointmentStatus, businessDate, formatAppointmentDate } from '../appointmentDates'
 
 const stage = ref(null), tree = ref(null), panel = ref(null), closeButton = ref(null)
+const organization = ref(null), loadError = ref(''), loading = ref(true)
+const addingNode = ref(null)
+const canCreate = computed(() => canOpen('portal.organization_chart.create'))
+const appointments = {}
 const post = ref(null), selectedId = ref(''), today = ref(businessDate())
 const postAppointments = computed(() => (appointments[post.value?.id] ?? []).map((entry, index) =>
   entry.appointmentId ? entry : { ...entry, appointmentId: `legacy-${entry.id}-${index}` }))
@@ -24,13 +30,15 @@ const groups = computed(() => {
   ]
 })
 const visibleGroups = computed(() => groups.value.filter(group => group.key !== 'upcoming' || group.entries.length))
-const manualOpened = reactive(new Map([[organization.id, 1]]))
+const manualOpened = reactive(new Map())
 const searchOpened = ref(new Map())
-const layout = computed(() => layoutChart(organization, new Map([...searchOpened.value, ...manualOpened])))
+const layout = computed(() => organization.value
+  ? layoutChart(organization.value, new Map([...searchOpened.value, ...manualOpened]))
+  : { cards: [], connections: new Map(), path: '', width: 0, height: 0 })
 const scale = ref(1), x = ref(0), y = ref(0)
 const query = ref(''), searchInput = ref(null), resultsOpen = ref(false), activeMatch = ref(null)
 const pageSize = 8, resultLimit = ref(pageSize)
-const results = computed(() => searchPeople(query.value, resultLimit.value))
+const results = computed(() => searchChart(organization.value, query.value, resultLimit.value))
 const trail = computed(() => new Set(activeMatch.value?.trail))
 const targetId = computed(() => activeMatch.value?.trail.at(-1))
 const targetCard = computed(() => targetId.value
@@ -89,7 +97,7 @@ function clearSearch() {
 function goToMatch(match) {
   if (!match || !stage.value) return
   const temporary = new Map(), effective = new Map(manualOpened)
-  let nextLayout = layoutChart(organization, effective)
+  let nextLayout = layoutChart(organization.value, effective)
   // Only open ancestors of the result, never the result's own children.
   for (const id of match.trail.slice(0, -1)) {
     if (effective.has(id)) continue
@@ -97,7 +105,7 @@ function goToMatch(match) {
     if (!item) return
     temporary.set(id, item.side)
     effective.set(id, item.side)
-    nextLayout = layoutChart(organization, effective)
+    nextLayout = layoutChart(organization.value, effective)
   }
   const card = nextLayout.cards.find(item => item.node.id === match.trail.at(-1))
   if (!card) return
@@ -198,6 +206,28 @@ function toggle(item) {
   }
   if (top < 6 || top + (target.open ? 248 : 100) * s > h) y.value = 20 - target.y * s
 }
+let addTrigger
+function addNode(item, button) {
+  addingNode.value = item
+  addTrigger = button
+}
+function closeAddNode() {
+  addingNode.value = null
+  nextTick(() => addTrigger?.isConnected && addTrigger.focus({ preventScroll: true }))
+}
+async function nodeSaved(row) {
+  const item = addingNode.value
+  if (!item) return
+  const child = buildChart([{ ...row, parent_id: null }])
+  child.parentId = row.parent_id
+  item.node.children.push(child)
+  item.node.hasChildren = true
+  keepParentsOf(item.node)
+  manualOpened.set(item.node.id, item.side)
+  closeAddNode()
+  await nextTick()
+  centerOn(layout.value.cards.find(card => card.node.id === child.id))
+}
 function reveal(e) {
   if (!e.target.matches('button:focus-visible')) return
   const b = stage.value.getBoundingClientRect(), r = e.target.getBoundingClientRect()
@@ -245,14 +275,25 @@ function onEscape(event) {
   event.preventDefault()
   closePanel()
 }
-provide('organizationCards', { toggle, show, today })
-onMounted(() => {
+provide('organizationCards', { toggle, show, addNode, canCreate, today, appointments })
+onMounted(async () => {
   observer = new ResizeObserver(resize)
   observer.observe(stage.value)
-  resize()
   window.addEventListener('keydown', onEscape)
   document.addEventListener('pointerdown', rememberPointerStart, true)
   document.addEventListener('click', onOutsideClick)
+  try {
+    const response = await apiFetch('/api/organization/chart')
+    if (!response.ok) throw new Error('دریافت چارت سازمانی انجام نشد.')
+    organization.value = buildChart(await response.json())
+    if (organization.value) manualOpened.set(organization.value.id, 1)
+    await nextTick()
+    fitChart()
+  } catch (error) {
+    loadError.value = error.message || 'دریافت چارت سازمانی انجام نشد.'
+  } finally {
+    loading.value = false
+  }
 })
 onUnmounted(() => {
   observer?.disconnect()
@@ -266,20 +307,20 @@ onUnmounted(() => {
     <section class="board" aria-label="چارت سازمانی پنج‌سطحی">
       <header class="bar">
         <h1>چارت سازمانی</h1>
-        <form class="org-search" role="search" aria-label="جست‌وجوی افراد، پست‌ها و واحدهای چارت"
+        <form class="org-search" role="search" aria-label="جست‌وجوی کد، پست و واحد سازمانی"
           @submit.prevent="goToMatch(results.matches[0])" @focusout="onSearchBlur" @keydown.esc.stop="dismissResults">
           <div class="search-field">
             <button type="submit" class="submit-search" aria-label="رفتن به اولین نتیجه">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
             </button>
-            <input ref="searchInput" v-model="query" type="text" aria-label="نام فرد، عنوان پست یا نام واحد سازمانی"
-              placeholder="نام فرد، پست یا واحد سازمانی…" autocomplete="off" enterkeyhint="search"
+            <input ref="searchInput" v-model="query" type="text" aria-label="کد یا نام پست و واحد سازمانی"
+              placeholder="کد یا نام پست و واحد سازمانی…" autocomplete="off" enterkeyhint="search"
               @focus="resultsOpen = true" @click="resultsOpen = true" @input="onSearchInput" @keydown.down.prevent="focusResults">
             <button v-if="query || activeMatch" type="button" class="clear-search" aria-label="پاک کردن جست‌وجو و هایلایت" @click="clearSearch">×</button>
           </div>
           <div v-if="resultsOpen && query.trim()" class="search-popup">
             <p role="status">
-              <template v-if="!results.count">فرد، پست یا واحدی با این عبارت پیدا نشد.</template>
+              <template v-if="!results.count">پست یا واحدی با این عبارت پیدا نشد.</template>
               <template v-else-if="results.count > results.matches.length">{{ results.matches.length.toLocaleString('fa-IR') }} نتیجه از {{ results.count.toLocaleString('fa-IR') }}</template>
               <template v-else>{{ results.count.toLocaleString('fa-IR') }} نتیجه · برای رفتن به اولین نتیجه Enter بزنید.</template>
             </p>
@@ -287,11 +328,11 @@ onUnmounted(() => {
               <li v-for="match in results.matches" :key="match.appointmentId ?? `unit:${match.path}`">
                 <button type="button" class="search-result" :class="{ 'unit-result': match.kind === 'unit' }" @click="goToMatch(match)">
                   <strong>{{ match.name }}</strong>
+                  <small v-if="match.code">کد: <bdi>{{ match.code }}</bdi></small>
                   <small v-if="match.kind === 'unit'" class="unit-result-label">واحد سازمانی · نمایش نود واحد در چارت</small>
                   <template v-else>
                     <small>پست: {{ match.title }}</small>
                     <small v-if="match.unitName">واحد: {{ match.unitName }}</small>
-                    <small>کد {{ match.staffId }} · {{ statusLabels[appointmentStatus(match, today)] }}</small>
                   </template>
                 </button>
               </li>
@@ -305,9 +346,12 @@ onUnmounted(() => {
           <button type="button" class="fit-chart" @click="fitChart">نمای کلی شاخه‌های باز</button>
         </div>
       </header>
-      <p id="org-stage-help" class="visually-hidden">کارت یا عکس: مشخصات و سوابق انتصاب · + و −: باز و بسته کردن شاخه · چرخ موس: زوم · کشیدن زمینه: جابه‌جایی</p>
+      <p id="org-stage-help" class="visually-hidden">کارت: مشخصات · مثلث: باز و بسته کردن شاخه · مثبت: افزودن زیرمجموعه · چرخ موس: زوم · کشیدن زمینه: جابه‌جایی</p>
       <div ref="stage" class="stage" aria-describedby="org-stage-help" @wheel="zoom"
         @pointerdown="start" @pointermove="move" @lostpointercapture="stop" @focusin="reveal">
+        <p v-if="loading || loadError || !organization" role="status" style="padding: 20px; text-align: center">
+          {{ loading ? 'در حال دریافت چارت…' : loadError || 'چارت سازمانی ثبت نشده است.' }}
+        </p>
         <div ref="tree" class="tree" :style="{ width: `${layout.width}px`, height: `${layout.height}px`, transform: `translate(${x}px, ${y}px) scale(${scale})` }">
           <svg class="wires" :width="layout.width" :height="layout.height" aria-hidden="true">
             <path :d="layout.path" fill="none" stroke="#c4ddeb" stroke-width="3" stroke-linecap="round" />
@@ -326,6 +370,7 @@ onUnmounted(() => {
       </div>
     </section>
     <Teleport to="body">
+    <OrganizationNodeForm v-if="addingNode" :parent="addingNode.node" @cancel="closeAddNode" @saved="nodeSaved" />
     <aside v-if="post" ref="panel" class="org-appointment-panel" dir="rtl" role="dialog"
       aria-labelledby="org-post-title">
       <article class="post-content">
@@ -333,6 +378,7 @@ onUnmounted(() => {
         <header class="post-header">
           <span>{{ post.kind === 'unit' ? 'واحد سازمانی' : 'مشخصات و سوابق انتصاب' }}</span>
           <h2 id="org-post-title">{{ post.title }}</h2>
+          <p v-if="post.code" class="post-unit">کد: <bdi>{{ post.code }}</bdi></p>
           <p v-if="post.kind !== 'unit' && post.unitName" class="post-unit">واحد سازمانی: {{ post.unitName }}</p>
         </header>
         <p v-if="post.kind === 'unit' && post.hasChildren" class="post-unit">برای نمایش زیرمجموعه‌ها، دکمهٔ + همین واحد را در چارت بزنید.</p>
@@ -425,6 +471,17 @@ onUnmounted(() => {
 .dismiss { font-family:inherit; cursor:pointer; min-width:36px; height:36px; padding:0; border:0; }
 .stage { flex:1 1 0%; min-height:0; position:relative; z-index:0; overflow:clip; touch-action:none; user-select:none; cursor:grab; background:radial-gradient(#b2cee518 1px,transparent 1px) 0 0 / 22px 22px, radial-gradient(ellipse at top,#203c55,#101f34 80%); }
 .stage:active { cursor:grabbing; }
+:global(:root[data-theme="light"] .org-page .board) { background:var(--light-panel, #f7f9fd); color:#182b42; }
+:global(:root[data-theme="light"] .org-page .bar) { border-color:#a4b7c9; }
+:global(:root[data-theme="light"] .org-page .bar h1) { color:#182b42; }
+:global(:root[data-theme="light"] .org-page :is(.fit-chart, .search-field, .search-popup, .clear-search, .more-results)) { background:var(--light-panel, #fff); border-color:#9aafc4; color:#182b42; }
+:global(:root[data-theme="light"] .org-page :is(.search-field input, .search-popup p, .search-result small)) { color:#334e68; }
+:global(:root[data-theme="light"] .org-page .search-field input::placeholder) { color:#536b82; }
+:global(:root[data-theme="light"] .org-page .submit-search svg) { stroke:#334e68; }
+:global(:root[data-theme="light"] .org-page :is(.search-result:hover, .search-result:focus-visible, .fit-chart:hover, .fit-chart:focus-visible, .submit-search:hover)) { background:#dce8f3; }
+:global(:root[data-theme="light"] .org-page .unit-result .unit-result-label) { color:#805600; }
+:global(:root[data-theme="light"] .org-page .stage) { background:radial-gradient(#54769035 1px,transparent 1px) 0 0 / 22px 22px, var(--page-background); }
+:global(:root[data-theme="light"] .org-page .wires path:not(.highlighted-path)) { stroke:#607d96; }
 .tree { position:absolute; top:0; left:0; width:max-content; margin:0; padding:0; transform-origin:0 0; }
 .org-appointment-panel { position:fixed; z-index:200; inset:0; margin:auto; box-sizing:border-box; height:fit-content; max-height:calc(100vh - 48px); max-height:calc(100dvh - 48px); width:min(480px,calc(100% - 28px)); overflow:auto; overscroll-behavior:contain; background:#fff; border:1px solid #dce8f4; border-radius:16px; color:#14283d; box-shadow:0 12px 32px #02071238; text-align:start; }
 .post-content { padding:clamp(13px,4vw,20px); }

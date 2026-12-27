@@ -194,7 +194,7 @@ onMounted(load)
 </script>
 
 <template>
-  <main dir="rtl" class="min-h-screen bg-[#17151C] px-3 py-8 text-gray-100 sm:px-4">
+  <main dir="rtl" class="ui-page ui-legacy min-h-screen px-3 py-8 sm:px-4">
     <div class="mx-auto max-w-5xl space-y-6">
       <header>
         <h1 class="text-2xl font-black tracking-tight text-white">تعریف دسته‌بندی</h1>
@@ -204,7 +204,7 @@ onMounted(load)
       <p v-if="error" role="alert" class="rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">{{ error }}</p>
       <p v-if="message" role="status" class="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">{{ message }}</p>
 
-      <section v-if="level('create') || editing !== null" ref="formPanel" class="scroll-mt-4 rounded-2xl border border-white/15 bg-[#211e28]/95 shadow-2xl shadow-black/20">
+      <section v-if="level('create') || editing !== null" ref="formPanel" class="ui-panel scroll-mt-4 shadow-2xl shadow-black/20">
         <button type="button" :aria-expanded="formOpen" aria-controls="category-form" :disabled="busy || (editing === null && !canCreate)" class="flex w-full items-center gap-3 px-5 py-4 text-right disabled:opacity-50 sm:px-8" @click="formOpen = !formOpen">
           <span aria-hidden="true" class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300">
             <svg viewBox="0 0 20 20" fill="none" class="h-5 w-5 transition-transform" :class="{ 'rotate-180': formOpen }"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -213,18 +213,18 @@ onMounted(load)
         </button>
         <form v-show="formOpen" id="category-form" class="space-y-5 border-t border-white/10 px-5 pb-6 pt-5 sm:px-8" @submit.prevent="save">
           <fieldset :disabled="busy" class="grid gap-5 sm:grid-cols-2">
-            <label v-if="level('title')" class="space-y-2 text-sm font-semibold"><span class="block">عنوان <span v-if="writable('title')" class="text-rose-400">*</span></span><input ref="titleInput" v-model.trim="title" class="form-control" dir="auto" :readonly="!writable('title')" :required="writable('title')" maxlength="150" placeholder="مثلاً: مدارک تحصیلی" /></label>
-            <label v-if="level('code')" class="space-y-2 text-sm font-semibold"><span class="block">کد یکتا <span v-if="writable('code')" class="text-rose-400">*</span></span><input v-model.trim="code" class="form-control" dir="auto" :readonly="!writable('code')" :required="writable('code')" maxlength="50" placeholder="مثلاً: EDU" /><span class="block text-xs font-normal text-gray-400">بزرگ یا کوچک بودن حروف، کد را متمایز نمی‌کند.</span></label>
+            <label v-if="level('title')" class="space-y-2 text-sm font-semibold"><span class="block">عنوان <span v-if="writable('title')" class="text-rose-400">*</span></span><input ref="titleInput" v-model.trim="title" class="ui-field" dir="auto" :readonly="!writable('title')" :required="writable('title')" maxlength="150" placeholder="مثلاً: مدارک تحصیلی" /></label>
+            <label v-if="level('code')" class="space-y-2 text-sm font-semibold"><span class="block">کد یکتا <span v-if="writable('code')" class="text-rose-400">*</span></span><input v-model.trim="code" class="ui-field" dir="auto" :readonly="!writable('code')" :required="writable('code')" maxlength="50" placeholder="مثلاً: EDU" /><span class="block text-xs font-normal text-gray-400">بزرگ یا کوچک بودن حروف، کد را متمایز نمی‌کند.</span></label>
             <div v-if="level('icon')" class="space-y-2 sm:col-span-2" @keydown.esc.stop="closeIconPicker">
               <p id="category-icon-label" class="text-sm font-semibold">آیکون <span class="font-normal text-gray-400">(اختیاری)</span></p>
-              <button ref="iconPickerButton" type="button" :disabled="!writable('icon')" aria-labelledby="category-icon-label category-icon-value" aria-controls="category-icon-picker" :aria-expanded="iconPickerOpen" class="flex w-full max-w-sm items-center gap-3 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-start text-sm hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300" @click="toggleIconPicker">
+              <button ref="iconPickerButton" type="button" :disabled="!writable('icon')" aria-labelledby="category-icon-label category-icon-value" aria-controls="category-icon-picker" :aria-expanded="iconPickerOpen" class="flex w-full max-w-sm items-center gap-3 rounded-xl border border-white/15 ui-subtle px-3 py-2 text-start text-sm hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300" @click="toggleIconPicker">
                 <ArchiveCategoryIcon :name="iconKey" class="h-7 w-7 shrink-0 text-sky-300" />
                 <span id="category-icon-value">{{ selectedIcon?.name || 'بدون آیکون؛ انتخاب آیکون' }}</span>
                 <span aria-hidden="true" class="ms-auto text-gray-400">{{ iconPickerOpen ? '▴' : '▾' }}</span>
               </button>
-              <div v-show="iconPickerOpen" id="category-icon-picker" class="space-y-3 rounded-xl border border-white/15 bg-black/10 p-3">
+              <div v-show="iconPickerOpen" id="category-icon-picker" class="ui-options ui-subtle space-y-3 rounded-xl border border-white/15 p-3">
                 <div class="flex flex-wrap items-center gap-2">
-                  <input ref="iconSearchInput" v-model="iconSearch" type="search" aria-label="جست‌وجوی آیکون" class="form-control min-w-0 basis-52 grow" placeholder="جست‌وجو؛ مثلاً: بیمه، مرخصی یا مدرک…" @keydown.enter.prevent />
+                  <input ref="iconSearchInput" v-model="iconSearch" type="search" aria-label="جست‌وجوی آیکون" class="ui-field min-w-0 basis-52 grow" placeholder="جست‌وجو؛ مثلاً: بیمه، مرخصی یا مدرک…" @keydown.enter.prevent />
                   <button type="button" :aria-pressed="iconKey === null" class="rounded-lg border border-white/15 px-3 py-2 text-sm hover:bg-white/10" @click="selectIcon(null)">بدون آیکون</button>
                 </div>
                 <div v-if="filteredIconGroups.length" class="max-h-72 space-y-4 overflow-y-auto p-1">
@@ -243,13 +243,13 @@ onMounted(load)
             </div>
           </fieldset>
           <div class="flex gap-3">
-            <button data-action="create" type="submit" :disabled="busy || !(editing === null ? canCreate : canUpdate)" class="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">{{ saving ? 'در حال ذخیره…' : editing === null ? 'ثبت دسته‌بندی' : 'ذخیرهٔ تغییرات' }}</button>
+            <button data-action="create" type="submit" :disabled="busy || !(editing === null ? canCreate : canUpdate)" class="ui-primary rounded-xl px-5 py-2 text-sm font-semibold disabled:opacity-50">{{ saving ? 'در حال ذخیره…' : editing === null ? 'ثبت دسته‌بندی' : 'ذخیرهٔ تغییرات' }}</button>
             <button type="button" :disabled="busy" class="rounded-xl border border-white/15 px-5 py-2 text-sm hover:bg-white/5 disabled:opacity-50" @click="resetForm">انصراف</button>
           </div>
         </form>
       </section>
 
-      <section v-if="level('list')" class="rounded-2xl border border-white/15 bg-[#211e28]/95 shadow-2xl shadow-black/20" aria-labelledby="registered-categories">
+      <section v-if="level('list')" class="ui-panel shadow-2xl shadow-black/20" aria-labelledby="registered-categories">
         <h2 id="registered-categories">
           <button type="button" :aria-expanded="listOpen" aria-controls="category-list" class="flex w-full items-center gap-3 px-5 py-4 text-right sm:px-8" @click="listOpen = !listOpen">
             <span aria-hidden="true" class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300">
@@ -271,16 +271,16 @@ onMounted(load)
           <p v-if="loading" role="status" class="text-sm text-gray-300">در حال بارگذاری…</p>
           <p v-else-if="!categories.length && !error" class="rounded-xl border border-white/10 p-4 text-sm text-gray-400">هنوز دسته‌بندی ثبت نشده است.</p>
           <div v-else-if="categories.length" class="overflow-x-auto rounded-xl border border-white/15">
-            <table aria-labelledby="registered-categories" aria-describedby="category-selection" class="w-full min-w-[20rem] text-right text-sm">
-              <thead class="border-b border-white/15 bg-white/10 text-gray-200">
+            <table aria-labelledby="registered-categories" aria-describedby="category-selection" class="ui-table w-full min-w-[20rem] text-right text-sm">
+              <thead class="border-b">
                 <tr>
                   <th scope="col" class="px-4 py-3">{{ level('list.title') ? 'عنوان' : 'ردیف' }}</th>
                   <th v-if="level('list.code')" scope="col" class="border-r border-white/10 px-4 py-3">کد یکتا</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-white/10">
+              <tbody class="divide-y">
                 <tr v-for="(row, index) in pageRows" :key="row.category_id" class="align-middle"
-                    :class="[selectedId === row.category_id ? 'bg-sky-500/20 text-white' : 'even:bg-white/5', { 'cursor-pointer hover:bg-sky-500/10': !busy && selectedId !== row.category_id }]"
+                    :class="{ 'cursor-pointer': !busy && selectedId !== row.category_id }"
                     @click="selectRow(row)">
                   <td class="max-w-xs break-words font-semibold">
                     <button type="button" :disabled="busy" :aria-pressed="selectedId === row.category_id"
@@ -318,7 +318,4 @@ onMounted(load)
   </main>
 </template>
 
-<style scoped>
-.form-control { display: block; width: 100%; min-height: 48px; border: 1px solid rgba(209, 213, 219, .28); border-radius: .8rem; background: #302c38; padding: .8rem 1rem; color: #f9fafb; }
-.form-control:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
-</style>
+

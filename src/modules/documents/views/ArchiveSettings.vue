@@ -32,25 +32,25 @@ async function sync(write = false) {
 onMounted(() => sync())
 </script>
 <template>
-  <main dir="rtl" class="min-h-screen bg-[#17151c] p-8 text-slate-100">
-    <div class="mx-auto max-w-3xl">
+  <main dir="rtl" class="ui-page min-h-screen p-3 sm:p-8">
+    <div class="mx-auto max-w-3xl space-y-6">
       <h1 class="text-xl font-bold">تنظیمات بایگانی اسناد</h1>
-      <form class="skin-panel space-y-4 rounded-2xl border border-white/10 bg-[#211e28] p-6" @submit.prevent="sync(true)">
+      <form class="ui-panel space-y-4 p-4 sm:p-6" @submit.prevent="sync(true)">
         <label for="archive-path" class="block font-bold">مسیر پوشه اصلی بایگانی</label>
-        <p class="text-sm text-slate-300">از فهرست پوشه‌های بایگانی روی سرور انتخاب کنید. تغییر پوشه، فایل‌ها را جابه‌جا نمی‌کند.</p>
-        <select id="archive-path" v-model="path" dir="ltr" :disabled="busy || !locations.length" class="w-full rounded-lg border border-slate-500 bg-[#17151c] p-3">
+        <p class="ui-muted text-sm">از فهرست پوشه‌های بایگانی روی سرور انتخاب کنید. تغییر پوشه، فایل‌ها را جابه‌جا نمی‌کند.</p>
+        <select id="archive-path" v-model="path" dir="ltr" :disabled="busy || !locations.length" class="ui-field">
           <option disabled value="">انتخاب پوشه بایگانی</option>
           <option v-for="folder in locations" :key="folder" :value="folder">{{ folder }}</option>
         </select>
         <label for="archive-pdf-path" class="block font-bold">مسیر ذخیره PDF</label>
-        <select id="archive-pdf-path" v-model="pdfPath" dir="ltr" :disabled="busy || !pdfLocations.length" class="w-full rounded-lg border border-slate-500 bg-[#17151c] p-3">
+        <select id="archive-pdf-path" v-model="pdfPath" dir="ltr" :disabled="busy || !pdfLocations.length" class="ui-field">
           <option disabled value="">انتخاب پوشه ذخیره PDF</option>
           <option v-for="folder in pdfLocations" :key="folder" :value="folder">{{ folder }}</option>
         </select>
-        <p v-if="!busy && !error && !pdfLocations.length" class="text-sm text-slate-300">پوشهٔ مجاز ذخیره PDF روی سرور پیدا نشد.</p>
-        <button data-action="create" v-if="sessionUser?.archiveAccess?.save" :disabled="busy || !canSave" class="rounded-lg bg-violet-600 px-5 py-2 disabled:opacity-50">ذخیره تنظیمات</button>
-        <p v-if="message" role="status" class="text-emerald-300">{{ message }}</p>
-        <p v-if="error" role="alert" class="text-rose-300">{{ error }}</p>
+        <p v-if="!busy && !error && !pdfLocations.length" class="ui-muted text-sm">پوشهٔ مجاز ذخیره PDF روی سرور پیدا نشد.</p>
+        <button data-action="create" v-if="sessionUser?.archiveAccess?.save" :disabled="busy || !canSave" class="ui-primary rounded-lg px-5 py-2 disabled:opacity-50">ذخیره تنظیمات</button>
+        <p v-if="message" role="status" class="ui-good">{{ message }}</p>
+        <p v-if="error" role="alert" class="ui-danger">{{ error }}</p>
       </form>
     </div>
   </main>
