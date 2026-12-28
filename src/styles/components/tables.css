@@ -1,8 +1,102 @@
-.ui-page .ui-table thead { background: var(--ui-raised); color: var(--ui-text); }
-.ui-page .ui-table :is(thead, th, td, tbody > tr) { border-color: var(--ui-line); }
-.ui-page .ui-table tbody tr:nth-child(even) { background: var(--ui-subtle); }
-.ui-page .ui-table tbody tr.cursor-pointer:hover { background: var(--ui-raised); }
-.ui-page .ui-table tbody tr:is([aria-selected="true"], :has(button[aria-pressed="true"])) {
-  background: var(--ui-selected);
-  color: var(--ui-text);
+/* Shared data-grid theme. New grids opt in with ui-grid-frame / ui-grid-table.
+   The named selectors adapt existing grids without changing their markup or layout.
+   Theme-only !important declarations override legacy scoped styles and skin rules;
+   dimensions, scrolling, sticky headers, row actions and resize handles stay local. */
+:root {
+  --ui-grid-surface: var(--ui-surface);
+  --ui-grid-header: color-mix(in srgb, var(--ui-surface) 88%, var(--ui-text));
+  --ui-grid-stripe: color-mix(in srgb, var(--ui-surface) 96%, var(--ui-text));
+  --ui-grid-line: var(--ui-line);
+  --ui-grid-text: var(--ui-text);
+  --ui-grid-muted: var(--ui-muted);
+  --ui-grid-focus: var(--ui-focus);
+  --ui-grid-hover: color-mix(in srgb, var(--ui-surface) 91%, var(--ui-focus));
+  --ui-grid-selected: color-mix(in srgb, var(--ui-surface) 76%, var(--ui-focus));
+  --ui-grid-radius: .75rem;
+}
+
+:is(.ui-grid-frame, .ds-table-region, .files-grid:has(> table), .appointment-table-wrap,
+    .period-page .table-wrap:has(> table), .grid-scroll:has(> .roles-table), .group-list:has(> .group-table),
+    .result-scroll:has(> .result-grid), :has(> table.ui-table)) {
+  background: var(--ui-grid-surface) !important;
+  color: var(--ui-grid-text) !important;
+  border: 1px solid var(--ui-grid-line) !important;
+  border-radius: var(--ui-grid-radius) !important;
+  box-shadow: none !important;
+  scrollbar-color: var(--ui-grid-muted) var(--ui-grid-surface) !important;
+
+  &:focus-visible {
+    outline: 2px solid var(--ui-grid-focus) !important;
+    outline-offset: 2px;
+  }
+}
+
+:is(.files-grid:has(> table) > .grid-toolbar) {
+  background: var(--ui-grid-header) !important;
+  color: var(--ui-grid-text) !important;
+  border-color: var(--ui-grid-line) !important;
+
+  & .grid-subtitle { color: var(--ui-grid-muted) !important; }
+  & .grid-dot { background: var(--ui-grid-focus) !important; box-shadow: none !important; }
+}
+
+:is(table.ui-grid-table, table.ui-table, table.ds-data-table, table.data-table,
+    table.result-grid, table.roles-table, table.group-table, .files-grid > table,
+    .appointment-table-wrap > table, .period-page .table-wrap > table) {
+  background: var(--ui-grid-surface) !important;
+  color: var(--ui-grid-text) !important;
+
+  & > :is(thead, tfoot) {
+    background: var(--ui-grid-header) !important;
+    color: var(--ui-grid-text) !important;
+  }
+
+  & > :is(thead, tbody, tfoot, colgroup),
+  & > :is(thead, tbody, tfoot) > tr,
+  & > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+    border-color: var(--ui-grid-line) !important;
+  }
+
+  & > :is(thead, tfoot) > tr > :is(th, td) {
+    background: var(--ui-grid-header) !important;
+    color: var(--ui-grid-text) !important;
+    box-shadow: none !important;
+  }
+
+  & > tbody > tr {
+    --ui-grid-row: var(--ui-grid-surface);
+    background: var(--ui-grid-row) !important;
+    color: var(--ui-grid-text) !important;
+
+    &:nth-child(even) { --ui-grid-row: var(--ui-grid-stripe); }
+    &:is(:hover, :focus-within) { --ui-grid-row: var(--ui-grid-hover); }
+    &:is(.selected, .editing-row, [aria-selected="true"], :has(> td > button[aria-pressed="true"])) {
+      --ui-grid-row: var(--ui-grid-selected);
+    }
+
+    & > :is(th, td) {
+      background: var(--ui-grid-row) !important;
+      color: var(--ui-grid-text) !important;
+      box-shadow: none !important;
+    }
+  }
+
+  & > :is(thead, tbody) > tr > :is(.row-number-heading, .row-number, .empty, .ui-grid-empty),
+  & :is(.ds-table-empty, .empty small, .empty-grid) { color: var(--ui-grid-muted) !important; }
+  & :is(.row-number > span) {
+    border-color: var(--ui-grid-line) !important;
+    background: var(--ui-grid-stripe) !important;
+  }
+  & :is(.empty-icon) { color: var(--ui-grid-focus) !important; }
+  & > tbody > tr:hover { outline-color: var(--ui-grid-focus) !important; }
+
+  & > thead > tr > th > button:not(:disabled):hover {
+    background: var(--ui-grid-hover) !important;
+    color: var(--ui-grid-text) !important;
+  }
+
+  & :is(tr, button, input, a, [role="separator"]):focus-visible {
+    outline: 2px solid var(--ui-grid-focus) !important;
+    outline-offset: -2px !important;
+  }
 }

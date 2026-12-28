@@ -84,14 +84,6 @@ onMounted(load)
 </script>
 
 <template>
-  <section v-if="activeTab === 'personnel' && selectedPersonnel" class="selected-record-details selected-record-details--top">
-    <div class="selected-record-details__title">جزئیات رکورد انتخاب‌شده</div>
-    <div class="selected-record-details__grid">
-      <span>شماره پرسنلی: {{ selectedPersonnel.personnel_number || selectedPersonnel.personnel_no || '—' }}</span>
-      <span>نام: {{ selectedPersonnel.name || selectedPersonnel.first_name || '—' }}</span>
-      <span>نام خانوادگی: {{ selectedPersonnel.family || selectedPersonnel.last_name || selectedPersonnel.last_name_fa || '—' }}</span>
-    </div>
-  </section>
   <main class="last-command-page" dir="rtl">
     <header class="page-heading">
       <div>
@@ -106,24 +98,19 @@ onMounted(load)
       <button type="button" :class="{ active: activeTab === 'appointments' }" @click="activeTab = 'appointments'">انتصابات</button>
     </nav>
 
-      <section v-if="activeTab === 'personnel' && selectedPersonnel" class="selected-record-details selected-record-details--above-grid">
-        <div class="selected-record-details__title">جزئیات رکورد انتخاب‌شده</div>
-        <div class="selected-record-details__grid">
-          <span>شماره پرسنلی: {{ selectedPersonnel.personnel_number || selectedPersonnel.personnel_no || '—' }}</span>
-          <span>نام: {{ selectedPersonnel.name || selectedPersonnel.first_name || '—' }}</span>
-          <span>نام خانوادگی: {{ selectedPersonnel.family || selectedPersonnel.last_name || selectedPersonnel.last_name_fa || '—' }}</span>
-        </div>
-      </section>
       <PersonnelAppointments v-if="activeTab === 'appointments'" class="personnel-tab-panel" />
     <template v-else>
 
-    <section class="view-panel search-panel" aria-label="جست‌وجوی پرسنل">
-      <label for="last-command-search">جست‌وجوی پرسنل</label>
-      <div class="search-row">
-        <input id="last-command-search" v-model="searchInput" type="search" placeholder="شماره پرسنلی، نام یا نام خانوادگی" @keydown.enter.prevent="submitSearch">
-        <button type="button" @click="submitSearch">جست‌وجو</button>
-      </div>
-      <small>برای اجرای جست‌وجو کلید Enter را بزنید.</small>
+    <section v-if="selected" class="view-panel detail-panel" aria-live="polite">
+      <div class="section-heading"><div><h2>جزئیات رکورد انتخاب‌شده</h2><span>نمایش فقط‌خواندنی</span></div></div>
+      <dl class="detail-grid">
+        <div><dt>شماره پرسنلی</dt><dd>{{ selected.person_identifier }}</dd></div>
+        <div><dt>نام</dt><dd>{{ selected.person_name }}</dd></div>
+        <div><dt>نام خانوادگی</dt><dd>{{ selected.person_family }}</dd></div>
+        <div><dt>تصویر پرسنلی</dt><dd>{{ selected.has_image ? 'دارد' : 'ندارد' }}</dd></div>
+        <div><dt>تاریخ ایجاد</dt><dd>{{ formatDate(selected.created_at) }}</dd></div>
+        <div><dt>تاریخ به‌روزرسانی</dt><dd>{{ formatDate(selected.updated_at) }}</dd></div>
+      </dl>
     </section>
 
     <p v-if="error" class="error-message" role="alert">{{ error }}</p>
@@ -144,17 +131,6 @@ onMounted(load)
       </div>
     </section>
 
-    <section v-if="selected" class="view-panel detail-panel" aria-live="polite">
-      <div class="section-heading"><div><h2>جزئیات رکورد انتخاب‌شده</h2><span>نمایش فقط‌خواندنی</span></div></div>
-      <dl class="detail-grid">
-        <div><dt>شماره پرسنلی</dt><dd>{{ selected.person_identifier }}</dd></div>
-        <div><dt>نام</dt><dd>{{ selected.person_name }}</dd></div>
-        <div><dt>نام خانوادگی</dt><dd>{{ selected.person_family }}</dd></div>
-        <div><dt>تصویر پرسنلی</dt><dd>{{ selected.has_image ? 'دارد' : 'ندارد' }}</dd></div>
-        <div><dt>تاریخ ایجاد</dt><dd>{{ formatDate(selected.created_at) }}</dd></div>
-        <div><dt>تاریخ به‌روزرسانی</dt><dd>{{ formatDate(selected.updated_at) }}</dd></div>
-      </dl>
-    </section>
     </template>
   </main>
 </template>

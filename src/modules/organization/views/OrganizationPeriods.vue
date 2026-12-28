@@ -188,9 +188,8 @@ onMounted(load)
 .required { color:#fb7185; }
 .name-field input { display:block; width:100%; margin-top:.6rem; padding:.75rem 1rem; border:1px solid var(--line); border-radius:.75rem; background:var(--field); color:var(--ink); }
 .period-dates { margin-top:1.25rem; }
-.name-field input,.period-dates :deep(input) { background:color-mix(in srgb,var(--panel) 82%,#090c13); border-color:color-mix(in srgb,var(--line) 40%,transparent); box-shadow:inset 4px 5px 10px #0008, inset -3px -3px 7px #ffffff0a, 0 1px 0 #ffffff08; transition:box-shadow .18s,border-color .18s; }
-.period-dates :deep(.date-calendar-trigger) { box-shadow:inset 2px 3px 6px #0005,inset -2px -2px 5px #ffffff0a; }
-.name-field input:focus,.period-dates :deep(input:focus),.period-dates :deep(.date-calendar-trigger:focus-visible) { border-color:var(--skin-accent,#8ecaff); box-shadow:inset 4px 5px 10px #0006, inset -2px -2px 5px #ffffff0a, 0 0 0 3px color-mix(in srgb,var(--system-color,#3887dc) 24%,transparent); }
+.name-field input { background:color-mix(in srgb,var(--panel) 82%,#090c13); border-color:color-mix(in srgb,var(--line) 40%,transparent); box-shadow:inset 4px 5px 10px #0008, inset -3px -3px 7px #ffffff0a, 0 1px 0 #ffffff08; transition:box-shadow .18s,border-color .18s; }
+.name-field input:focus { border-color:var(--skin-accent,#8ecaff); box-shadow:inset 4px 5px 10px #0006, inset -2px -2px 5px #ffffff0a, 0 0 0 3px color-mix(in srgb,var(--system-color,#3887dc) 24%,transparent); }
 .current-field { display:flex; align-items:center; gap:.5rem; margin-top:1.25rem; font-size:.9rem; font-weight:600; }
 .current-field input { accent-color:#059669; width:1rem; height:1rem; }
 .actions,.list-actions { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; margin-top:1rem; }
@@ -212,9 +211,7 @@ tbody tr:focus-visible,button:focus-visible,input:focus-visible { outline:2px so
 .pagination,.pagination div { display:flex; align-items:center; gap:.7rem; }
 .pagination { margin-top:1rem; justify-content:space-between; color:var(--muted); font-size:.8rem; }
 :global(:root[data-theme="light"] .period-page) { --panel:var(--light-panel,#faf8ff); --line:color-mix(in srgb,var(--system-color,#64748b) 35%,#a2adbf); --ink:#182440; --muted:#45516a; --field:color-mix(in srgb,var(--panel) 90%,#b8c9df); color-scheme:light; }
-:global(:root[data-theme="light"] .period-page .period-dates label span:first-child) { color:#182440; }
-:global(:root[data-theme="light"] .period-page .name-field input),:global(:root[data-theme="light"] .period-page .period-dates input) { background:color-mix(in srgb,var(--panel) 86%,#aab9cb); color:#182440; border-color:color-mix(in srgb,var(--line) 65%,transparent); box-shadow:inset 4px 5px 10px #32485c35, inset -3px -3px 7px #ffffffaa, 0 1px 0 #ffffffa0; }
-:global(:root[data-theme="light"] .period-page .period-dates .date-calendar-trigger) { box-shadow:inset 2px 3px 6px #32485c30,inset -2px -2px 5px #ffffffa0; }
-:global(:root[data-theme="light"] .period-page .name-field input:focus),:global(:root[data-theme="light"] .period-page .period-dates input:focus) { border-color:var(--system-color,#3887dc); box-shadow:inset 4px 5px 10px #32485c30, inset -3px -3px 7px #ffffffaa, 0 0 0 3px color-mix(in srgb,var(--system-color,#3887dc) 25%,transparent); }
+:global(:root[data-theme="light"] .period-page .name-field input) { background:color-mix(in srgb,var(--panel) 86%,#aab9cb); color:#182440; border-color:color-mix(in srgb,var(--line) 65%,transparent); box-shadow:inset 4px 5px 10px #32485c35, inset -3px -3px 7px #ffffffaa, 0 1px 0 #ffffffa0; }
+:global(:root[data-theme="light"] .period-page .name-field input:focus) { border-color:var(--system-color,#3887dc); box-shadow:inset 4px 5px 10px #32485c30, inset -3px -3px 7px #ffffffaa, 0 0 0 3px color-mix(in srgb,var(--system-color,#3887dc) 25%,transparent); }
 @media (max-width:600px) { .panel-heading,.panel-body { padding:1rem; } }
 </style>

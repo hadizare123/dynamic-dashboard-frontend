@@ -1,10 +1,14 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
 
 const props = defineProps({
   schema: { type: Array, required: true },
-  modelValue: { type: Object, required: true }
+  modelValue: { type: Object, required: true },
+  nativeRequired: { type: Boolean, default: false },
+  showRequiredErrors: { type: Boolean, default: false },
 })
+
+const fieldId = useId()
 
 const emit = defineEmits(['update:modelValue'])
 
@@ -126,6 +130,13 @@ function textFor(name) {
 function errorFor(name) {
   const value = valueFor(name)
   return value && fromIso(value) === null ? 'تاریخ شمسی معتبر وارد کنید؛ مثلاً ۱۴۰۵/۰۹/۰۸.' : ''
+}
+
+function fieldError(parameter) {
+  if (props.showRequiredErrors && parameter.required && !valueFor(parameter.name)) {
+    return `${parameter.label} الزامی است.`
+  }
+  return errorFor(parameter.name)
 }
 
 const vValidity = {
@@ -297,18 +308,13 @@ function closeCalendar() {
 </script>
 
 <template>
-  <div dir="rtl" lang="fa" class="flex flex-wrap items-start gap-3">
-    <div
-      v-for="parameter in schema"
-      :key="parameter.name"
-      class="min-w-0 max-w-full space-y-1 text-sm"
-    >
-      <div data-calendar-anchor class="flex max-w-[15rem] items-end gap-1.5">
-        <label class="block min-w-0 flex-1 space-y-1">
-          <span class="block font-semibold text-gray-200">
+  <div dir="rtl" lang="fa" class="date-fields">
+    <div v-for="parameter in schema" :key="parameter.name" class="date-field">
+      <div data-calendar-anchor class="date-field-row">
+        <label class="date-field-label">
+          <span class="date-field-caption">
             {{ parameter.label }}
-            <span v-if="parameter.required" class="text-rose-300" aria-hidden="true">*</span>
-            <span v-else class="text-xs font-normal text-gray-400">(اختیاری)</span>
+            <span v-if="parameter.required" class="date-field-required" aria-hidden="true">*</span>
           </span>
           <input
             v-validity="errorFor(parameter.name)"
@@ -317,12 +323,14 @@ function closeCalendar() {
             inputmode="text"
             autocomplete="off"
             spellcheck="false"
-            placeholder="۱۴۰۵/۰۹/۰۸"
+            :placeholder="parameter.required ? '۱۴۰۵/۰۹/۰۸' : undefined"
             :name="parameter.name"
+            :required="nativeRequired && parameter.required"
             :aria-required="parameter.required"
-            :aria-invalid="Boolean(errorFor(parameter.name))"
+            :aria-invalid="Boolean(fieldError(parameter))"
+            :aria-describedby="fieldError(parameter) ? `${fieldId}-${parameter.name}-error` : undefined"
             :value="textFor(parameter.name)"
-            class="block h-9 w-full min-w-0 rounded-lg border border-white/20 bg-[#17151C] px-2 text-right text-sm text-gray-100 focus:border-sky-400"
+            class="date-field-input"
             @input="onInput(parameter.name, $event)"
             @compositionend="onInput(parameter.name, $event)"
             @blur="formatOnBlur(parameter.name)"
@@ -334,17 +342,17 @@ function closeCalendar() {
           :aria-expanded="openName === parameter.name"
           :aria-label="`${openName === parameter.name ? 'بستن' : 'باز کردن'} تقویم شمسی: ${parameter.label}`"
           :title="openName === parameter.name ? 'بستن تقویم شمسی' : 'باز کردن تقویم شمسی'"
-          class="date-calendar-trigger inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
+          class="date-calendar-trigger"
           @click="toggleCalendar(parameter.name, $event)"
           @keydown.enter.stop
         >
-          <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
       </div>
-      <p v-if="errorFor(parameter.name)" class="text-xs text-rose-300" role="status">
-        {{ errorFor(parameter.name) }}
+      <p v-if="fieldError(parameter)" :id="`${fieldId}-${parameter.name}-error`" class="date-field-error" role="status">
+        {{ fieldError(parameter) }}
       </p>
     </div>
   </div>
@@ -413,11 +421,80 @@ function closeCalendar() {
 </template>
 
 <style scoped>
+.date-fields {
+  --date-control-size: 2.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: .75rem;
+  min-width: 0;
+  color: var(--ui-text, #eef2ff);
+  font-size: .875rem;
+}
+
+.date-field {
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: min(100%, 13.75rem);
+}
+
+.date-field-row {
+  display: flex;
+  align-items: end;
+  gap: .375rem;
+}
+
+.date-field-label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: .25rem;
+}
+
+.date-field-caption { font-weight: 650; }
+.date-field-error { font-size: .75rem; font-weight: 400; }
+.date-field-input::placeholder { color: var(--ui-muted, #aab4ca); }
+.date-field-required, .date-field-error { color: var(--ui-danger, #fb7185); }
+.date-field-error { margin: .25rem 0 0; }
+
+.date-field-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--date-control-size);
+  padding: 0 .5rem;
+  border: 1px solid var(--ui-line, #53617a);
+  border-radius: .5rem;
+  background: var(--entry-background, var(--ui-layer, #17151c));
+  color: inherit;
+  font: inherit;
+  text-align: right;
+}
+
+.date-field-input:focus-visible {
+  border-color: var(--ui-focus, #7dd3fc);
+  outline: 2px solid var(--ui-focus, #7dd3fc);
+  outline-offset: 1px;
+}
+
+.date-field-input[aria-invalid='true'] { border-color: var(--ui-danger, #fb7185); }
+
+/* The calendar and its trigger keep the reference palette in both app themes. */
 .date-calendar-trigger {
-  border-color: #47426e;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--date-control-size);
+  height: var(--date-control-size);
+  padding: 0;
+  border: 1px solid #47426e;
+  border-radius: .5rem;
+  cursor: pointer;
   background: linear-gradient(145deg, #24254a, #30204a);
   color: #ddd6fe;
 }
+
+.date-calendar-trigger svg { width: 1.25rem; height: 1.25rem; }
 
 .date-calendar-trigger:is(:hover, [aria-expanded='true']) {
   border-color: #a78bfa;
@@ -438,6 +515,7 @@ function closeCalendar() {
   overscroll-behavior: contain;
   border: 1px solid #504574;
   border-radius: 1rem;
+  color-scheme: dark;
   background: #161527;
   color: #f5f3ff;
   box-shadow: 0 20px 65px #070511b3, 0 0 30px #7c3aed29;
@@ -609,9 +687,13 @@ function closeCalendar() {
   cursor: pointer;
 }
 
-.date-calendar-dialog button:focus-visible,
-.date-calendar-trigger:focus-visible {
+.date-calendar-dialog button:focus-visible {
   outline: 2px solid #a5f3fc;
+  outline-offset: 2px;
+}
+
+.date-calendar-trigger:focus-visible {
+  outline: 2px solid var(--ui-focus, #a5f3fc);
   outline-offset: 2px;
 }
 

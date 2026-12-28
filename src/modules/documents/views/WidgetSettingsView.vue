@@ -466,13 +466,13 @@ onMounted(load_data)
               </p>
               <template v-if="excelTable">
                 <p class="text-sm text-gray-300">شیت «{{ excelTable.sheet }}» — {{ excelTable.rows.length }} ردیف</p>
-                <div class="max-h-72 overflow-auto rounded-lg border border-white/10">
-                  <table class="w-full text-sm">
-                    <thead class="bg-white/10"><tr>
+                <div class="ui-grid-frame max-h-72 overflow-auto">
+                  <table class="ui-grid-table w-full text-sm">
+                    <thead><tr>
                       <th v-for="column in excelColumns" :key="column.key" scope="col" class="whitespace-nowrap px-3 py-2 text-right" dir="auto">{{ column.title.trim() || column.header }}</th>
                     </tr></thead>
                     <tbody>
-                      <tr v-for="(row, rowIndex) in excelTable.rows.slice(0, 10)" :key="rowIndex" class="border-t border-white/10">
+                      <tr v-for="(row, rowIndex) in excelTable.rows.slice(0, 10)" :key="rowIndex" class="border-t">
                         <td v-for="(cell, index) in row" :key="index" class="max-w-64 break-words px-3 py-2" dir="auto">{{ cell ?? '—' }}</td>
                       </tr>
                     </tbody>

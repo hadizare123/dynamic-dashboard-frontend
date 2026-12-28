@@ -104,24 +104,24 @@ function download(format) {
     </div>
 
     <!-- بدنه جدول با اسکرول عمودی و افقی (دارای کلاس سفارشی custom-scrollbar) -->
-    <div class="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden custom-scrollbar rounded-xl border border-gray-700/60 bg-[#211e28]">
+    <div class="ui-grid-frame min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden custom-scrollbar">
       <table class="data-table h-full w-full flex flex-col text-right text-sm" :style="{ minWidth: columns.length * 7 + 'rem', '--column-count': columns.length || 1 }">
-        <thead class="shrink-0 overflow-hidden custom-scrollbar bg-[#34303d]">
-          <tr class="border-b border-gray-800 text-gray-400 text-xs">
-            <th v-for="col in columns" :key="col" scope="col" :aria-sort="sortKey === col ? (direction === 1 ? 'ascending' : 'descending') : 'none'" class="border-b border-gray-700 px-3 py-2 font-medium">
+        <thead class="shrink-0 overflow-hidden custom-scrollbar">
+          <tr class="text-xs">
+            <th v-for="col in columns" :key="col" scope="col" :aria-sort="sortKey === col ? (direction === 1 ? 'ascending' : 'descending') : 'none'" class="border-b px-3 py-2 font-medium">
               <button type="button" @click="sortBy(col)">{{ formatHeader(col) }} <span aria-hidden="true">{{ sortKey === col ? (direction === 1 ? '↑' : '↓') : '↕' }}</span></button>
             </th>
           </tr>
         </thead>
-        <tbody class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar divide-y divide-gray-800/60">
-          <tr v-if="!visibleRows.length"><td style="grid-column: 1 / -1" class="p-2">ردیفی یافت نشد.</td></tr>
-          <tr v-for="(row, idx) in visibleRows" :key="idx" class="hover:bg-gray-800/30 transition">
-            <td v-for="col in columns" :key="col" class="py-3 px-3 text-gray-200">
+        <tbody class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar">
+          <tr v-if="!visibleRows.length"><td style="grid-column: 1 / -1" class="ui-grid-empty p-2">ردیفی یافت نشد.</td></tr>
+          <tr v-for="(row, idx) in visibleRows" :key="idx">
+            <td v-for="col in columns" :key="col" class="border-b py-3 px-3">
               {{ formatCell(row[col], col) }}
             </td>
           </tr>
         </tbody>
-        <tfoot v-if="totalColumns.length" class="shrink-0 overflow-hidden custom-scrollbar bg-[#34303d]">
+        <tfoot v-if="totalColumns.length" class="shrink-0 overflow-hidden custom-scrollbar">
           <tr><td v-for="(col, index) in columns" :key="col" class="px-3 py-1 font-bold">
             <span v-if="index === 0">جمع </span>{{ Object.hasOwn(totals, col) ? formatCell(totals[col]) : '' }}
           </td></tr>
