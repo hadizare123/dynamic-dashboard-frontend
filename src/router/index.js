@@ -95,6 +95,15 @@ const routes = [
 
 ]
 
+if (import.meta.env.DEV) {
+  routes.push({
+    path: '/dev/ui',
+    name: 'ui-showcase',
+    component: () => import('../dev/UiShowcase.vue'),
+    meta: { standalone: true, semanticTheme: true },
+  })
+}
+
 const router = createRouter({
   history: createWebHistory(),
   routes
