@@ -1,637 +1,226 @@
 <script setup>
-import { apiFetch as fetch } from '../api/authApi'
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { apiFetch, canManage } from '../api/authApi'
 
-const route = useRoute()
-const router = useRouter()
-const onCanvasPage = computed(() => route.name === 'dashboard-query-canvas')
-
-const sources = ref([])
-const queries = ref([])
-const loading = ref(false)
-const saving = ref(false)
-const deleting = ref(false)
-const delete_dialog = ref(null)
-const pending_delete = ref(null)
-const delete_error = ref('')
+const endpoint = '/api/admin/dashboard/queries/sources'
+const can = action => canManage(`dashboard.data_sources.source_${action}`)
+const ports = { postgresql: 5432, mssql: 1433, oracle: 1521 }
+const rows = ref([])
+const draft = ref(null)
+const busy = ref(false)
 const error = ref('')
 const message = ref('')
+const db = computed(() => draft.value?.source_kind === 'DATABASE')
+let nextHeader = 0
 
-const is_form_open = ref(true)
-const editing_id = ref(null)
-const is_editing = computed(() => editing_id.value !== null)
+async function request(suffix = '', method = 'GET', payload) {
+  const response = await apiFetch(endpoint + suffix, {
+    method,
+    ...(payload === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'درخواست انجام نشد.')
+  return data
+}
 
-const sales_report_key = 'service_response'
-const empty_form = () => ({
-  source_id: null,
-  category_id: null,
-  report_title: '',
-  description: '',
-  sql_text: '',
-  service_report: sales_report_key,
-  is_active: true,
-  parameter_schema: []
+async function run(action) {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  message.value = ''
+  try { await action() }
+  catch (e) { error.value = e instanceof TypeError ? 'ارتباط با سرور برقرار نشد.' : e.message }
+  finally { busy.value = false }
+}
+
+async function list() {
+  const data = await request('?include_inactive=true')
+  if (!Array.isArray(data)) throw new Error('فهرست منابع داده از سرور دریافت نشد.')
+  rows.value = data
+}
+
+const defaults = () => ({
+  source_id: null, display_name: '', source_key: '', source_kind: 'DATABASE', is_active: true,
+  db_type: 'postgresql', oracle_mode: 'service', host: '', port: ports.postgresql, database: '', username: '', password: '',
+  service_key: 'http', url: '', method: 'GET', auth_type: 'none', auth_username: '', auth_header: 'X-API-Key',
+  data_path: 'data', columns_path: 'columns', timeout: 15, bodyText: '', credential: '', headers: [], has_credential: false
 })
 
-const form = reactive(empty_form())
-const selected_source = computed(() => sources.value.find(source => source.source_id === form.source_id))
-const is_service = computed(() => selected_source.value?.source_kind === 'HTTP_SERVICE')
-const is_database = computed(() => selected_source.value?.source_kind === 'DATABASE')
-let next_parameter_key = 0
-
-function open_builder() {
-  if (!is_database.value || saving.value || deleting.value) return
-  return router.push({ name: 'dashboard-query-canvas', params: { sourceId: form.source_id } })
+function start() {
+  if (busy.value || !can('create')) return
+  error.value = message.value = ''
+  draft.value = defaults()
 }
 
-function parameter_row({ name = '', label = '', required = false } = {}) {
-  return { key: ++next_parameter_key, name, label, required }
+function addHeader(name = '', saved = false) {
+  draft.value.headers.push({ id: ++nextHeader, name, original: saved ? name : null, value: '' })
 }
 
-function add_parameter() {
-  form.parameter_schema.push(parameter_row())
+function edit(id) {
+  if (!can('update')) return
+  return run(async () => {
+    const data = await request(`/${id}`)
+    if (data?.source_id !== id) throw new Error('جزئیات منبع دریافت نشد.')
+    const config = data.service_config ?? {}
+    draft.value = { ...defaults(), ...data, ...config, db_type: data.db_type?.toLowerCase() ?? 'postgresql',
+      bodyText: config.body == null ? '' : JSON.stringify(config.body, null, 2) }
+    for (const name of data.header_names ?? []) addHeader(name, true)
+  })
 }
 
-async function check_response(response) {
-  if (!response.ok) {
-    if (response.status === 403) {
-      throw new Error('دسترسی غیرمجاز (خطای امنیتی یا CSRF)')
-    }
-    const body = await response.json().catch(() => null)
-    const detail = body?.detail
-    if (typeof detail === 'string') throw new Error(detail)
-    if (Array.isArray(detail)) {
-      const messages = detail.map(item => item.msg?.replace(/^Value error, /, '')).filter(Boolean)
-      if (messages.length) throw new Error(messages.join('؛ '))
-    }
-    throw new Error(`خطای HTTP ${response.status}`)
+function payload(f) {
+  const base = { display_name: f.display_name.trim(), source_key: f.source_key.trim(), source_kind: f.source_kind, is_active: f.is_active }
+  if (!base.display_name) throw new Error('نام نمایشی را وارد کنید.')
+  if (f.source_kind === 'DATABASE') return { ...base, db_type: f.db_type, oracle_mode: f.oracle_mode,
+    host: f.host.trim(), port: f.port, database: f.database.trim(), username: f.username.trim(), ...(f.password ? { password: f.password } : {}) }
+
+  let body = null
+  if (f.method === 'POST' && f.bodyText.trim()) {
+    try { body = JSON.parse(f.bodyText) } catch { throw new Error('بدنهٔ درخواست باید JSON معتبر باشد.') }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('بدنهٔ درخواست باید یک شیء JSON باشد.')
   }
-  const text = await response.text()
-  return text ? JSON.parse(text) : {}
-}
-
-async function load_data() {
-  loading.value = true
-  error.value = ''
-  try {
-    const [sources_response, queries_response] = await Promise.all([
-      fetch('/api/admin/dashboard/queries/sources', {
-        credentials: 'same-origin'
-      }),
-      fetch('/api/admin/dashboard/queries', {
-        credentials: 'same-origin'
-      })
-    ])
-
-    sources.value = await check_response(sources_response)
-    queries.value = await check_response(queries_response)
-  } catch (exception) {
-    error.value = `بارگذاری تنظیمات ناموفق بود: ${exception.message}`
-  } finally {
-    loading.value = false
+  const entries = []
+  const seen = new Set()
+  for (const row of f.headers) {
+    const name = row.name.trim()
+    if (seen.has(name.toLowerCase())) throw new Error('نام هدرها نباید تکراری باشد.')
+    seen.add(name.toLowerCase())
+    if (!row.value && row.original !== name) throw new Error('مقدار هدر جدید یا تغییرنام‌داده‌شده را وارد کنید.')
+    entries.push([name, row.value || null])
   }
+  return { ...base, service_key: f.service_key, service_config: { url: f.url.trim(), method: f.method, auth_type: f.auth_type,
+    auth_username: f.auth_type === 'basic' ? f.auth_username : '', auth_header: f.auth_type === 'api_key' ? f.auth_header : 'X-API-Key',
+    data_path: f.data_path.trim(), columns_path: f.columns_path.trim(), timeout: f.timeout, body },
+    ...(f.auth_type !== 'none' && f.credential ? { credential: f.credential } : {}), headers: Object.fromEntries(entries) }
 }
 
-function toggle_form() {
-  is_form_open.value = !is_form_open.value
+async function refreshAfter(text) {
+  message.value = text
+  try { await list() } catch { error.value = 'عملیات انجام شد، اما فهرست به‌روز نشد. دکمهٔ بارگیری مجدد را بزنید.' }
 }
 
-function start_edit(query) {
-  if (saving.value || deleting.value) return
-  editing_id.value = query.query_id
-  form.source_id = query.source_id ?? null
-  form.category_id = query.category_id ?? null
-  form.report_title = query.report_title ?? ''
-  form.description = query.description ?? ''
-  form.sql_text = is_service.value ? '' : (query.sql_text ?? '')
-  form.service_report = is_service.value ? (query.sql_text ?? '') : sales_report_key
-  form.is_active = query.is_active ?? true
-  form.parameter_schema = is_service.value ? [] : (query.parameter_schema ?? []).map(parameter_row)
-
-  error.value = ''
-  message.value = ''
-  is_form_open.value = true
+function save() {
+  const f = draft.value
+  if (!f || !can(f.source_id ? 'update' : 'create')) return
+  return run(async () => {
+    await request(f.source_id ? `/${f.source_id}` : '', f.source_id ? 'PUT' : 'POST', payload(f))
+    draft.value = null
+    await refreshAfter('منبع داده ذخیره شد.')
+  })
 }
 
-function cancel_edit() {
-  if (saving.value || deleting.value) return
-  editing_id.value = null
-  Object.assign(form, empty_form())
-  error.value = ''
-  message.value = ''
+function test(id) {
+  if (!can('test')) return
+  return run(async () => {
+    const data = await request(`/${id}/test`, 'POST')
+    if (!data?.ok) throw new Error('آزمون اتصال ناموفق بود.')
+    message.value = data.kind === 'DATABASE' ? 'اتصال دیتابیس برقرار شد.' : `اتصال سرویس برقرار شد؛ تعداد ردیف‌ها: ${data.row_count ?? 0}`
+  })
 }
 
-function open_delete_dialog(query) {
-  if (saving.value || deleting.value || !query?.query_id) return
-  pending_delete.value = { query_id: query.query_id, report_title: query.report_title }
-  delete_error.value = ''
-  delete_dialog.value.showModal()
+function remove(row) {
+  if (busy.value || !can('delete') || !window.confirm(`منبع «${row.display_name}» حذف شود؟`)) return
+  return run(async () => {
+    await request(`/${row.source_id}`, 'DELETE')
+    if (draft.value?.source_id === row.source_id) draft.value = null
+    await refreshAfter('منبع داده حذف شد.')
+  })
 }
 
-function open_form_delete() {
-  const query = queries.value.find(item => item.query_id === editing_id.value)
-  if (query) open_delete_dialog(query)
-}
-
-function close_delete_dialog() {
-  if (deleting.value) return
-  delete_dialog.value.close()
-  pending_delete.value = null
-  delete_error.value = ''
-}
-
-function on_delete_backdrop(event) {
-  if (event.target === delete_dialog.value) close_delete_dialog()
-}
-
-async function confirm_delete_query() {
-  if (saving.value || deleting.value || !pending_delete.value) return
-  const query_id = pending_delete.value.query_id
-  deleting.value = true
-  delete_error.value = ''
-  error.value = ''
-  message.value = ''
-  try {
-    const response = await fetch(`/api/admin/dashboard/queries/${query_id}`, {
-      method: 'DELETE',
-      credentials: 'same-origin'
-    })
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}))
-      throw new Error(typeof body.detail === 'string' ? body.detail : `خطا در حذف کوئری: ${response.status}`)
-    }
-    queries.value = queries.value.filter(item => item.query_id !== query_id)
-    if (editing_id.value === query_id) {
-      editing_id.value = null
-      Object.assign(form, empty_form())
-    }
-    message.value = 'کوئری با موفقیت حذف شد.'
-    deleting.value = false
-    close_delete_dialog()
-  } catch (exception) {
-    delete_error.value = exception.message || 'خطا در ارتباط با سرور'
-  } finally {
-    deleting.value = false
-  }
-}
-
-async function save_query() {
-  if (saving.value || deleting.value) return
-  error.value = ''
-  message.value = ''
-
-  if (!form.report_title || !form.report_title.trim()) {
-    error.value = 'لطفاً عنوان گزارش را وارد کنید.'
-    return
-  }
-  if (!selected_source.value) {
-    error.value = 'لطفاً منبع دادهٔ فعال را انتخاب کنید.'
-    return
-  }
-  if (!is_service.value && !form.sql_text.trim()) {
-    error.value = 'متن SQL را وارد کنید یا از پیش‌نمایش بوم کپی کنید.'
-    return
-  }
-
-  const parameter_schema = is_service.value ? [] : form.parameter_schema.map(({ name, label, required }) => ({
-    name: name.trim(), label: label.trim(), type: 'date', required
-  }))
-  const names = new Set()
-  for (const [index, parameter] of parameter_schema.entries()) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(parameter.name)) {
-      error.value = `نام پارامتر تاریخ ردیف ${index + 1} باید با حرف انگلیسی یا زیرخط شروع شود و فقط حرف انگلیسی، عدد یا زیرخط داشته باشد.`
-      return
-    }
-    if (!parameter.label) {
-      error.value = `عنوان نمایشی پارامتر ${parameter.name} را وارد کنید.`
-      return
-    }
-    if (names.has(parameter.name)) {
-      error.value = `نام پارامتر ${parameter.name} تکراری است.`
-      return
-    }
-    names.add(parameter.name)
-  }
-
-  saving.value = true
-  const is_update = is_editing.value
-
-  try {
-    const url = is_update
-      ? `/api/admin/dashboard/queries/${editing_id.value}`
-      : '/api/admin/dashboard/queries'
-
-    const response = await fetch(url, {
-      method: is_update ? 'PUT' : 'POST',
-      credentials: 'same-origin',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        source_id: form.source_id,
-        category_id: form.category_id,
-        report_title: form.report_title,
-        description: form.description,
-        sql_text: is_service.value ? form.service_report : form.sql_text,
-        is_active: form.is_active,
-        parameter_schema
-      })
-    })
-
-    await check_response(response)
-    editing_id.value = null
-    Object.assign(form, empty_form())
-    message.value = is_update
-      ? 'کوئری با موفقیت ویرایش شد.'
-      : 'کوئری با موفقیت ثبت شد.'
-    await load_data()
-  } catch (exception) {
-    error.value = `${is_update ? 'ویرایش' : 'ثبت'} کوئری ناموفق بود: ${exception.message}`
-  } finally {
-    saving.value = false
-  }
-}
-
-onMounted(load_data)
+onMounted(() => run(list))
 </script>
 
 <template>
-  <RouterView v-if="onCanvasPage" />
-  <main v-else dir="rtl" class="min-h-screen bg-[#17151C] px-4 py-8 text-gray-100">
-    <div class="mx-auto max-w-5xl space-y-6">
-      <header>
-        <h1 class="text-2xl font-black tracking-tight text-white">
-          تنظیمات داشبورد
-        </h1>
-        <p class="mt-2 text-sm text-gray-400">
-          ساخت و مدیریت گزارش‌های داشبورد
-        </p>
-      </header>
+  <main class="sources-page" dir="rtl">
+    <header>
+      <h1>مدیریت منابع داده</h1>
+      <p>اتصال پایگاه داده یا سرویس HTTP را تعریف کنید. کوئری‌ها در صفحهٔ «ساخت کوئری» تنظیم می‌شوند.</p>
+    </header>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="message" role="status">{{ message }}</p>
+    <p v-if="busy" role="status">در حال انجام درخواست…</p>
 
-      <p
-        v-if="error"
-        role="alert"
-        class="rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm font-medium text-red-200"
-      >
-        {{ error }}
-      </p>
-
-      <p
-        v-if="message"
-        class="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm font-medium text-emerald-200"
-      >
-        {{ message }}
-      </p>
-
-      <!-- پنل فرم جمع‌شونده -->
-      <section class="rounded-2xl border border-white/15 bg-[#211e28]/95 shadow-2xl shadow-black/20">
-        <button
-          type="button"
-          class="flex w-full items-center justify-between gap-3 px-5 py-4 text-right sm:px-8"
-          @click="toggle_form"
-        >
-          <span class="flex items-center gap-3">
-            <span
-              class="grid h-9 w-9 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300"
-            >
-              <svg
-                class="h-5 w-5 transition-transform duration-200"
-                :class="is_form_open ? 'rotate-180' : ''"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-              >
-                <path
-                  fill-rule="evenodd"
-                  d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z"
-                  clip-rule="evenodd"
-                />
-              </svg>
-            </span>
-            <span>
-              <span class="block text-lg font-bold text-white">
-                {{ is_editing ? `ویرایش کوئری #${editing_id}` : 'ثبت کوئری جدید' }}
-              </span>
-              <span class="mt-0.5 block text-sm text-gray-400">
-                {{ is_form_open ? 'برای بستن کلیک کنید' : 'برای باز کردن کلیک کنید' }}
-              </span>
-            </span>
-          </span>
-        </button>
-
-        <div v-show="is_form_open" class="border-t border-white/10 px-5 pb-6 pt-5 sm:px-8">
-          <form class="space-y-6" @submit.prevent="save_query">
-            <label class="block space-y-2">
-              <span class="block text-sm font-semibold text-gray-100">
-                عنوان گزارش <span class="text-rose-400">*</span>
-              </span>
-              <input
-                v-model.trim="form.report_title"
-                maxlength="255"
-                placeholder="مثلاً: فروش ماهانه"
-                class="form-control"
-              />
-            </label>
-
-            <label class="block space-y-2">
-              <span class="block text-sm font-semibold text-gray-100">
-                منبع داده <span class="text-rose-400">*</span>
-              </span>
-              <select v-model="form.source_id" class="form-control" :disabled="saving || deleting">
-                <option :value="null" disabled>انتخاب منبع داده...</option>
-                <option
-                  v-for="source in sources"
-                  :key="source.source_id"
-                  :value="source.source_id"
-                >
-                  {{ source.display_name }} ({{ source.source_key }})
-                </option>
-              </select>
-            </label>
-
-            <label class="block space-y-2">
-              <span class="block text-sm font-semibold text-gray-100">توضیحات</span>
-              <textarea
-                v-model="form.description"
-                rows="3"
-                placeholder="توضیح کوتاهی دربارهٔ این گزارش..."
-                class="form-control resize-y"
-              />
-            </label>
-
-            <label v-if="is_service" class="block space-y-2">
-              <span class="block text-sm font-semibold text-gray-100">
-                گزارش سرویس <span class="text-rose-400">*</span>
-              </span>
-              <select v-model="form.service_report" class="form-control" :disabled="saving || deleting">
-                <option :value="form.service_report">داده‌های سرویس انتخاب‌شده</option>
-              </select>
-              <span class="block text-xs text-gray-400">آدرس، احراز هویت و ساختار پاسخ از تنظیمات منبع داده خوانده می‌شود.</span>
-            </label>
-
-            <template v-else>
-              <div v-if="is_database" class="space-y-2">
-                <button
-                  type="button"
-                  :disabled="saving || deleting"
-                  class="rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-4 py-2 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:opacity-50"
-                  @click="open_builder"
-                >بوم اتصال جدول‌ها</button>
-                <p class="text-xs text-gray-400">بوم در صفحه‌ای جدا در همین تب باز می‌شود؛ پیش‌نویس فرم هنگام بازگشت حفظ می‌شود.</p>
-              </div>
-              <p v-else-if="!selected_source" class="text-sm text-gray-400">
-                برای دیدن بوم اتصال جدول‌ها، ابتدا یک منبع دیتابیسی انتخاب کنید.
-              </p>
-
-              <label class="block space-y-2">
-                <span class="block text-sm font-semibold text-gray-100">
-                  متن SQL برای ثبت <span class="text-rose-400">*</span>
-                </span>
-                <textarea
-                  v-model="form.sql_text"
-                  :disabled="saving || deleting"
-                  rows="8"
-                  dir="ltr"
-                  placeholder="SELECT ..."
-                  class="form-control resize-y text-left font-mono"
-                />
-              </label>
-            </template>
-
-            <fieldset v-if="!is_service" :disabled="saving || deleting" class="space-y-3 rounded-xl border border-white/15 p-4">
-              <legend class="px-2 text-sm font-semibold text-gray-100">پارامترهای تاریخ</legend>
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <p class="text-sm leading-6 text-gray-400">
-                  نام را بدون دونقطه وارد کنید. نمونهٔ استفاده در SQL:
-                  <code dir="ltr" class="inline-block text-emerald-200">CAST(:from_date AS date)</code>
-                </p>
-                <button data-action="create"
-                  type="button"
-                  class="rounded-lg border border-emerald-400/30 px-3 py-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-500/10 disabled:opacity-50"
-                  @click="add_parameter"
-                >افزودن پارامتر تاریخ</button>
-              </div>
-              <p v-if="!form.parameter_schema.length" class="text-sm text-gray-400">
-                هنوز پارامتر تاریخی تعریف نشده است.
-              </p>
-              <div
-                v-for="(parameter, index) in form.parameter_schema"
-                :key="parameter.key"
-                class="space-y-3 rounded-lg border border-white/10 bg-white/[0.03] p-3"
-              >
-                <div class="grid gap-3 sm:grid-cols-2">
-                  <label class="block space-y-2 text-sm">
-                    <span>نام در SQL</span>
-                    <input v-model.trim="parameter.name" dir="ltr" maxlength="64" placeholder="from_date" class="form-control font-mono" />
-                  </label>
-                  <label class="block space-y-2 text-sm">
-                    <span>عنوان برای کاربر</span>
-                    <input v-model.trim="parameter.label" maxlength="120" placeholder="از تاریخ" class="form-control" />
-                  </label>
-                </div>
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                  <label class="flex cursor-pointer items-center gap-2 text-sm">
-                    <input v-model="parameter.required" type="checkbox" class="h-4 w-4 accent-emerald-500" />
-                    ورود تاریخ اجباری است
-                  </label>
-                  <button data-action="delete"
-                    type="button"
-                    :aria-label="`حذف پارامتر ردیف ${index + 1}`"
-                    class="rounded-lg px-3 py-2 text-sm text-rose-200 hover:bg-rose-500/10 disabled:opacity-50"
-                    @click="form.parameter_schema.splice(index, 1)"
-                  >حذف</button>
-                </div>
-              </div>
-            </fieldset>
-
-            <label
-              class="flex w-fit cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-medium text-gray-100 transition hover:bg-white/[0.07]"
-            >
-              <input v-model="form.is_active" type="checkbox" class="h-4 w-4 accent-emerald-500" />
-              فعال باشد
-            </label>
-
-            <div class="flex flex-wrap gap-3">
-              <button data-action="create"
-                type="submit"
-                :disabled="saving || deleting"
-                class="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-300/60 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {{ saving ? 'در حال ذخیره...' : is_editing ? 'ذخیره تغییرات' : 'ثبت کوئری' }}
-              </button>
-
-              <button
-                v-if="is_editing"
-                type="button"
-                class="rounded-xl border border-white/15 bg-white/[0.04] px-6 py-3 text-sm font-bold text-gray-200 transition hover:bg-white/[0.08]"
-                @click="cancel_edit"
-                :disabled="saving || deleting"
-              >
-                لغو ویرایش
-              </button>
-              <button data-action="delete"
-                v-if="is_editing"
-                type="button"
-                :disabled="saving || deleting"
-                @click="open_form_delete"
-                class="rounded-xl border border-rose-400/30 bg-rose-500/10 px-6 py-3 text-sm font-bold text-rose-200 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                حذف کوئری
-              </button>
+    <form v-if="draft" class="source-panel" autocomplete="off" @submit.prevent="save">
+      <h2>{{ draft.source_id ? 'ویرایش منبع داده' : 'منبع دادهٔ جدید' }}</h2>
+      <fieldset :disabled="busy" class="source-grid">
+        <label>نام نمایشی<input v-model="draft.display_name" required maxlength="100"></label>
+        <label>کلید منبع<input v-model.trim="draft.source_key" required maxlength="50" pattern="[A-Za-z][A-Za-z0-9_]*" dir="ltr"></label>
+        <label>نوع منبع<select v-model="draft.source_kind" :disabled="!!draft.source_id"><option value="DATABASE">پایگاه داده</option><option value="HTTP_SERVICE">سرویس HTTP</option></select></label>
+        <label class="source-check"><input v-model="draft.is_active" type="checkbox"> فعال</label>
+        <template v-if="db">
+          <label>نوع پایگاه داده<select v-model="draft.db_type" :disabled="!!draft.source_id" @change="draft.port = ports[draft.db_type]"><option value="postgresql">PostgreSQL</option><option value="mssql">SQL Server</option><option value="oracle">Oracle</option></select></label>
+          <label v-if="draft.db_type === 'oracle'">نوع اتصال Oracle<select v-model="draft.oracle_mode"><option value="service">Service Name</option><option value="sid">SID</option></select></label>
+          <label>میزبان<input v-model="draft.host" required maxlength="253" dir="ltr"></label>
+          <label>پورت<input v-model.number="draft.port" type="number" required min="1" max="65535" dir="ltr"></label>
+          <label>{{ draft.db_type === 'oracle' ? (draft.oracle_mode === 'sid' ? 'SID' : 'نام سرویس') : 'نام پایگاه داده' }}<input v-model="draft.database" required maxlength="63" dir="ltr"></label>
+          <label>نام کاربری<input v-model="draft.username" required maxlength="100" dir="ltr"></label>
+          <label>رمز عبور<input v-model="draft.password" type="password" :required="!draft.source_id" maxlength="255" autocomplete="new-password" dir="ltr"><small v-if="draft.source_id">برای حفظ رمز فعلی، خالی بگذارید. اگر مقصد یا نام کاربری تغییر کرده، رمز را دوباره وارد کنید.</small></label>
+        </template>
+        <template v-else>
+          <label>آدرس سرویس<input v-model="draft.url" type="url" required maxlength="2048" dir="ltr"></label>
+          <label>روش درخواست<select v-model="draft.method"><option>GET</option><option>POST</option></select></label>
+          <label>احراز هویت<select v-model="draft.auth_type"><option value="none">بدون احراز هویت</option><option value="bearer">Bearer</option><option value="basic">Basic</option><option value="api_key">API Key</option></select></label>
+          <label v-if="draft.auth_type === 'basic'">نام کاربری سرویس<input v-model="draft.auth_username" maxlength="150" dir="ltr"></label>
+          <label v-if="draft.auth_type === 'api_key'">نام هدر کلید<input v-model.trim="draft.auth_header" required maxlength="100" pattern="[A-Za-z0-9_\-]+" dir="ltr"></label>
+          <label v-if="draft.auth_type !== 'none'">{{ draft.auth_type === 'basic' ? 'رمز عبور سرویس' : 'توکن یا کلید سرویس' }}<input v-model="draft.credential" type="password" :required="!draft.has_credential" maxlength="4096" autocomplete="new-password" dir="ltr"><small v-if="draft.has_credential">برای حفظ مقدار قبلی خالی بگذارید. در صورت تغییر آدرس یا تنظیمات احراز هویت، مقدار را دوباره وارد کنید.</small></label>
+          <label>مسیر داده در JSON<input v-model="draft.data_path" maxlength="200" dir="ltr"></label>
+          <label>مسیر ستون‌ها در JSON<input v-model="draft.columns_path" maxlength="200" dir="ltr"></label>
+          <label>مهلت پاسخ (ثانیه)<input v-model.number="draft.timeout" type="number" min="1" max="60" required dir="ltr"></label>
+          <label v-if="draft.method === 'POST'" class="wide">بدنهٔ JSON درخواست<textarea v-model="draft.bodyText" rows="4" dir="ltr"></textarea></label>
+          <div class="wide headers">
+            <button type="button" :disabled="draft.headers.length >= 30" @click="addHeader()">افزودن هدر</button>
+            <div v-for="(item, i) in draft.headers" :key="item.id" class="header-row">
+              <label>نام هدر<input v-model.trim="item.name" required maxlength="100" pattern="[A-Za-z0-9_\-]+" dir="ltr"></label>
+              <label>مقدار هدر<input v-model="item.value" type="password" :required="item.original !== item.name" maxlength="4096" autocomplete="new-password" dir="ltr"><small v-if="item.original">اگر هدر تغییر نکرده، برای حفظ مقدار قبلی خالی بگذارید.</small></label>
+              <button type="button" @click="draft.headers.splice(i, 1)">برداشتن هدر</button>
             </div>
-          </form>
-        </div>
-      </section>
+          </div>
+        </template>
+        <div class="source-actions wide"><button type="submit" class="primary">ذخیرهٔ منبع</button><button type="button" @click="draft = null; error = ''; message = ''">انصراف</button></div>
+      </fieldset>
+    </form>
 
-      <!-- لیست کوئری‌ها -->
-      <section class="rounded-2xl border border-white/15 bg-[#211e28]/95 p-5 shadow-xl shadow-black/15 sm:p-8">
-        <h2 class="mb-4 text-lg font-bold text-white">کوئری‌های ثبت‌شده</h2>
-
-        <p v-if="loading" class="text-sm text-gray-300">در حال بارگذاری...</p>
-
-        <p
-          v-else-if="!queries.length"
-          class="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-gray-400"
-        >
-          هنوز کوئری ثبت نشده است.
-        </p>
-
-        <ul v-else class="divide-y divide-white/10">
-          <li
-            v-for="query in queries"
-            :key="query.query_id"
-            class="flex flex-wrap items-center justify-between gap-3 py-4"
-          >
-            <div>
-              <p class="font-semibold text-gray-100">{{ query.report_title }}</p>
-              <p class="mt-1 text-sm text-gray-400">
-                #{{ query.query_id }} · {{ query.is_active ? 'فعال' : 'غیرفعال' }}
-                <span v-if="query.parameter_schema?.length"> · {{ query.parameter_schema.length }} پارامتر تاریخ</span>
-              </p>
-            </div>
-
-            <div class="flex items-center gap-2">
-            <button data-action="edit"
-              type="button"
-              class="rounded-lg border border-sky-400/30 bg-sky-500/10 px-4 py-2 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20"
-              @click="start_edit(query)"
-              :disabled="saving || deleting"
-            >
-              ویرایش
-            </button>
-            <button data-action="delete"
-              type="button"
-              :disabled="saving || deleting"
-              @click="open_delete_dialog(query)"
-              :aria-label="`حذف کوئری ${query.report_title}`"
-              class="rounded-lg border border-rose-400/30 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-            >حذف</button>
-            </div>
-          </li>
-        </ul>
-      </section>
-    </div>
-    
-    <dialog
-      ref="delete_dialog"
-      class="delete-dialog"
-      dir="rtl"
-      aria-labelledby="delete-dialog-title"
-      aria-describedby="delete-dialog-description"
-      :aria-busy="deleting"
-      @cancel.prevent="close_delete_dialog"
-      @click="on_delete_backdrop"
-    >
-      <div class="rounded-3xl border border-white/10 bg-[#211e28] p-6 text-right text-slate-100 shadow-2xl sm:p-8">
-        <div class="mb-5 flex items-start justify-between gap-4">
-          <span class="flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-400/20 bg-rose-500/10 text-rose-400">
-            <svg aria-hidden="true" class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 6h18M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7M14 10v7" />
-            </svg>
-          </span>
-          <button type="button" aria-label="بستن" :disabled="deleting" @click="close_delete_dialog" class="modal-close rounded-lg p-2 text-slate-400 transition hover:bg-white/5 hover:text-white disabled:opacity-40">
-            <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
-          </button>
-        </div>
-        <h2 id="delete-dialog-title" class="text-xl font-bold tracking-tight">حذف کوئری</h2>
-        <p id="delete-dialog-description" class="mt-3 text-sm leading-7 text-slate-400">
-          آیا از حذف کوئری زیر مطمئن هستید؟ این کوئری حذف می‌شود و امکان بازگردانی وجود ندارد.
-        </p>
-        <div class="mt-5 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-          <p class="break-words text-sm font-semibold text-slate-100">{{ pending_delete?.report_title }}</p>
-          <p class="mt-1 break-all text-xs text-slate-500">#{{ pending_delete?.query_id }}</p>
-        </div>
-        <p v-if="delete_error" role="alert" class="mt-4 rounded-xl border border-rose-400/20 bg-rose-500/10 px-4 py-3 text-sm leading-6 text-rose-300">{{ delete_error }}</p>
-        <div class="mt-7 flex gap-3 border-t border-white/10 pt-5">
-          <button type="button" autofocus :disabled="deleting" @click="close_delete_dialog" class="modal-action flex-1 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50">انصراف</button>
-          <button data-action="delete" type="button" :disabled="deleting" @click="confirm_delete_query" class="modal-action flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-rose-500 disabled:cursor-wait disabled:opacity-60">
-            <svg v-if="deleting" aria-hidden="true" class="h-4 w-4 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity="0.25" /><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round" /></svg>
-            {{ deleting ? 'در حال حذف...' : 'حذف کوئری' }}
-          </button>
-        </div>
+    <section v-else class="source-panel" aria-labelledby="sources-heading">
+      <h2 id="sources-heading">فهرست منابع</h2>
+      <div class="source-actions">
+        <button v-if="can('create')" type="button" class="primary" :disabled="busy" @click="start">منبع دادهٔ جدید</button>
+        <button type="button" :disabled="busy" @click="run(list)">بارگیری مجدد</button>
       </div>
-    </dialog>
+      <p v-if="!rows.length && !busy && !error">هنوز منبع داده‌ای ثبت نشده است.</p>
+      <ul v-if="rows.length" class="source-list">
+        <li v-for="row in rows" :key="row.source_id">
+          <div><strong>{{ row.display_name }}</strong> · <bdi>{{ row.source_key }}</bdi><small>{{ row.source_kind === 'DATABASE' ? row.db_type : 'HTTP' }} · {{ row.is_active ? 'فعال' : 'غیرفعال' }}</small></div>
+          <div class="source-actions">
+            <button v-if="can('update')" type="button" :disabled="busy" @click="edit(row.source_id)">ویرایش</button>
+            <button v-if="can('test')" type="button" :disabled="busy" @click="test(row.source_id)">آزمون اتصال</button>
+            <button v-if="can('delete')" type="button" class="danger" :disabled="busy" @click="remove(row)">حذف</button>
+          </div>
+        </li>
+      </ul>
+    </section>
   </main>
 </template>
 
 <style scoped>
-.delete-dialog {
-  width: min(28rem, calc(100vw - 2rem));
-  max-height: calc(100dvh - 2rem);
-  margin: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 1.5rem;
-  background: transparent;
-  color-scheme: dark;
-}
-
-.delete-dialog::backdrop {
-  background: rgba(9, 8, 13, 0.75);
-  backdrop-filter: blur(6px);
-}
-
-.delete-dialog[open] {
-  animation: modal-appear 180ms ease-out;
-}
-
-.modal-action:focus-visible,
-.modal-close:focus-visible {
-  outline: 2px solid #fda4af;
-  outline-offset: 3px;
-}
-
-@keyframes modal-appear {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .delete-dialog[open] { animation: none; }
-}
-
-.form-control {
-  display: block;
-  width: 100%;
-  min-height: 48px;
-  border: 1px solid rgba(209, 213, 219, 0.28);
-  border-radius: 0.8rem;
-  background: #302c38;
-  padding: 0.8rem 1rem;
-  color: #f9fafb;
-  font-size: 0.9rem;
-  line-height: 1.6;
-  outline: none;
-  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
-}
-.form-control::placeholder { color: #a8a2b2; }
-.form-control:hover { border-color: rgba(209, 213, 219, 0.45); background: #35313e; }
-.form-control:focus {
-  border-color: #60a5fa;
-  background: #35313e;
-  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2);
-}
-select.form-control { color-scheme: dark; }
-textarea.form-control { min-height: 88px; }
-@media (prefers-reduced-motion: reduce) { .form-control { transition: none; } }
+.sources-page { max-width: 68rem; margin-inline: auto; padding: clamp(.75rem, 3vw, 2rem); color: var(--ui-text, #eef2ff); }
+h1, h2 { margin-block: 0 .65rem; font-weight: 700; }
+h1 { font-size: 1.45rem; }
+p, small { color: var(--ui-muted, #cbd5e1); }
+small { display: block; }
+.source-panel { margin-block-start: 1rem; padding: clamp(.75rem, 3vw, 1.25rem); border: 1px solid var(--ui-line, #526078); border-radius: .85rem; background: var(--ui-surface, #242635); }
+.source-grid, .header-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .85rem; min-width: 0; }
+.wide { grid-column: 1 / -1; }
+label { display: grid; align-content: start; gap: .3rem; min-width: 0; }
+.source-check { display: flex; align-items: center; gap: .5rem; }
+input:not([type='checkbox']), select, textarea, button { min-height: 2.6rem; border: 1px solid var(--ui-line, #526078); border-radius: .5rem; padding: .35rem .65rem; background: var(--ui-layer, var(--ui-surface, #1c2030)); color: var(--ui-text, #eef2ff); }
+input:not([type='checkbox']), select, textarea { width: 100%; min-width: 0; }
+button.primary { background: var(--ui-primary, #2860bf); color: var(--ui-on-solid, white); }
+button:disabled { opacity: .65; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--ui-focus, #74abff); outline-offset: 2px; }
+.source-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.headers { display: grid; justify-items: start; gap: .65rem; }
+.header-row { width: 100%; align-items: start; }
+.source-list { list-style: none; padding: 0; margin-block: .75rem 0; }
+.source-list li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .75rem; padding-block: .65rem; border-block-start: 1px solid var(--ui-line, #526078); overflow-wrap: anywhere; }
+.error, .danger { color: var(--ui-danger, #fda4af); }
 </style>

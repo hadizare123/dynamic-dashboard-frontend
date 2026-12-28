@@ -7,4 +7,5 @@
 @import './components/tables.css';
 @import './components/dialogs.css';
 @import './components/archive.css';
+@import './shell.css';
 @import './compat.css';

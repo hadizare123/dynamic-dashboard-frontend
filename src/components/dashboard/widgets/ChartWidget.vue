@@ -64,6 +64,7 @@ const numberFormat = new Intl.NumberFormat('fa-IR', { maximumSignificantDigits: 
 const chartCanvas = ref(null)
 const showDetails = ref(false)
 let chartInstance = null
+let themeObserver
 
 const title = computed(() => props.widget.widgetTitle || 'نمودار آماری')
 const settings = computed(() => {
@@ -100,7 +101,7 @@ const entries = computed(() => {
 function applySizing(options, dataset, type, { width, height }) {
   const isPie = type === 'doughnut'
   const factor = Math.max(0.35, Math.min(1, width / 340, height / 240))
-  const fontSize = Math.max(9, Math.round(11 * factor))
+  const fontSize = Math.max(11, Math.round(13 * factor))
   options.layout.padding = isPie
     ? Math.max(3, Math.round(12 * factor))
     : { left: Math.round(9 * factor), bottom: Math.round(10 * factor) }
@@ -157,8 +158,9 @@ function renderChart() {
     clip: { left: 11, bottom: 15, right: 5, top: 5 },
     borderRadius: isPie ? 0 : 6
   }
-  const light = document.documentElement.dataset.theme === 'light'
-  const ticks = () => ({ padding: 0, color: light ? '#46536a' : '#c5c9d0', font: { family: 'Tahoma', size: 11 } })
+  const theme = getComputedStyle(canvas)
+  const color = name => theme.getPropertyValue(`--chart-${name}`).trim()
+  const ticks = () => ({ padding: 0, color: color('text'), font: { family: 'Tahoma, sans-serif', size: 13 } })
   const options = {
     layout: {},
     responsive: true,
@@ -169,18 +171,18 @@ function renderChart() {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: '#1E1B26',
-        titleColor: '#FFFFFF',
-        bodyColor: '#E5E7EB',
-        borderColor: '#374151',
+        backgroundColor: color('tooltip-bg'),
+        titleColor: color('text'),
+        bodyColor: color('text'),
+        borderColor: color('line'),
         borderWidth: 1,
-        titleFont: { size: 11 },
-        bodyFont: { size: 11 }
+        titleFont: { family: 'Tahoma, sans-serif', size: 13 },
+        bodyFont: { family: 'Tahoma, sans-serif', size: 13 }
       }
     },
     scales: isPie ? {} : {
-      x: { grid: { display: false, color: '#374151' }, ticks: ticks() },
-      y: { grid: { color: 'rgba(55, 65, 81, 0.4)' }, ticks: ticks() }
+      x: { grid: { display: false }, border: { color: color('line') }, ticks: ticks() },
+      y: { grid: { color: color('grid') }, border: { color: color('line') }, ticks: ticks() }
     }
   }
   applySizing(options, dataset, type, {
@@ -195,13 +197,29 @@ function renderChart() {
   })
 }
 
-onMounted(renderChart)
+onMounted(() => {
+  renderChart()
+  // Canvas pixels do not inherit CSS updates when the active theme changes.
+  themeObserver = new MutationObserver(renderChart)
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+})
 watch([chartType, title, entries], renderChart, { flush: 'post' })
-onBeforeUnmount(() => chartInstance?.destroy())
+onBeforeUnmount(() => {
+  themeObserver?.disconnect()
+  chartInstance?.destroy()
+})
 </script>
 
 <style scoped>
 .chart-card {
+  --chart-text: var(--ui-text, #f3f4f6);
+  --chart-accent: #bfdbfe;
+  --chart-accent-bg: #3b82f61a;
+  --chart-accent-line: #3b82f646;
+  --chart-line: #64748b;
+  --chart-grid: #94a3b84d;
+  --chart-details-bg: #15121e66;
+  --chart-tooltip-bg: #1e1b26;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
@@ -211,8 +229,21 @@ onBeforeUnmount(() => chartInstance?.destroy())
   border: 1px solid #1f2937;
   border-radius: 1rem;
   background: #292531;
-  color: #f3f4f6;
+  color: var(--chart-text);
   box-shadow: 0 8px 20px #0003;
+}
+
+:root[data-theme="light"] .chart-card {
+  --chart-text: var(--ui-text, #182440);
+  --chart-accent: var(--ui-focus, #075985);
+  --chart-accent-bg: #e8f2fa;
+  --chart-accent-line: #93b2cd;
+  --chart-line: #64748b;
+  --chart-grid: #aab6c8;
+  --chart-details-bg: var(--ui-layer, #edf2f8);
+  --chart-tooltip-bg: #fff;
+  background: var(--ui-surface, #fff);
+  border-color: var(--ui-line, #b6c4d8);
 }
 
 .chart-content {
@@ -238,17 +269,17 @@ onBeforeUnmount(() => chartInstance?.destroy())
 
 .chart-header h3 {
   margin: 0;
-  font-size: clamp(.75rem, min(4cqi, 5cqb), 1rem);
+  font-size: clamp(.85rem, min(4cqi, 5cqb), 1rem);
   font-weight: 700;
 }
 
 .chart-type {
   padding: .12em .5em;
-  border: 1px solid #3b82f646;
+  border: 1px solid var(--chart-accent-line);
   border-radius: 1rem;
-  background: #3b82f61a;
-  color: #bfdbfe;
-  font-size: clamp(.63rem, min(3cqi, 4cqb), .75rem);
+  background: var(--chart-accent-bg);
+  color: var(--chart-accent);
+  font-size: clamp(.72rem, min(3cqi, 4cqb), .82rem);
 }
 
 .chart-pane {
@@ -272,9 +303,9 @@ onBeforeUnmount(() => chartInstance?.destroy())
   min-width: 0;
   padding: .2rem;
   overflow: auto;
-  border: 1px solid #ffffff20;
+  border: 1px solid var(--ui-line, #ffffff20);
   border-radius: .6rem;
-  background: #15121e66;
+  background: var(--chart-details-bg);
 }
 
 .chart-data {
@@ -284,8 +315,8 @@ onBeforeUnmount(() => chartInstance?.destroy())
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: clamp(.65rem, min(3.5cqi, 4.75cqb), .8rem);
-  line-height: 1.4;
+  font-size: clamp(.75rem, min(3.5cqi, 4.75cqb), .88rem);
+  line-height: 1.5;
 }
 
 .chart-data li {
@@ -314,24 +345,24 @@ onBeforeUnmount(() => chartInstance?.destroy())
   overflow-wrap: anywhere;
 }
 
-.chart-entry bdi { color: #bfdbfe; font-weight: 600; }
+.chart-entry bdi { color: var(--chart-text); font-weight: 700; }
 
 .chart-data-toggle {
   flex: none;
   align-self: flex-start;
   padding: .16em .5em;
-  border: 1px solid #3b82f646;
+  border: 1px solid var(--chart-accent-line);
   border-radius: .4rem;
-  background: #3b82f61a;
-  color: #bfdbfe;
-  font-size: clamp(.65rem, min(3.5cqi, 4.75cqb), .8rem);
+  background: var(--chart-accent-bg);
+  color: var(--chart-accent);
+  font-size: clamp(.75rem, min(3.5cqi, 4.75cqb), .88rem);
   text-align: start;
   overflow-wrap: anywhere;
 }
 
 .chart-data-toggle:focus-visible,
 .chart-details:focus-visible {
-  outline: 2px solid #93c5fd;
+  outline: 2px solid var(--ui-focus, #93c5fd);
   outline-offset: -2px;
 }
 </style>

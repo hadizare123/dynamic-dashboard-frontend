@@ -409,11 +409,11 @@ onMounted(load_data)
                 <span class="block text-sm font-semibold text-gray-100">داشبوردها (اختیاری؛ چند انتخاب)</span>
                 <details class="relative" @keydown.esc="$event.currentTarget.open = false"
                   @focusout="!$event.currentTarget.contains($event.relatedTarget) && ($event.currentTarget.open = false)">
-                  <summary class="form-control cursor-pointer">
+                  <summary class="form-control dashboard-picker-trigger cursor-pointer" :class="{ 'is-placeholder': !form.dashboardIds.length }">
                     {{ form.dashboardIds.length ? form.dashboardIds.length + ' داشبورد انتخاب شده' : 'انتخاب داشبوردها…' }}
                   </summary>
-                  <div class="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-xl border border-gray-600 bg-[#292531] p-2 shadow-xl">
-                    <label v-for="dashboard in dashboards" :key="dashboard.dashboard_id" class="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 hover:bg-white/10">
+                  <div class="dashboard-picker-panel absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-xl border p-2 shadow-xl">
+                    <label v-for="dashboard in dashboards" :key="dashboard.dashboard_id" class="dashboard-picker-option flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2">
                       <input type="checkbox" v-model="form.dashboardIds" :value="dashboard.dashboard_id" class="accent-emerald-500" />
                       {{ dashboard.title }}
                     </label>
@@ -422,8 +422,8 @@ onMounted(load_data)
                 </details>
                 <div class="flex flex-wrap gap-2">
                   <span v-for="dashboard in dashboards.filter(item => form.dashboardIds.includes(item.dashboard_id))" :key="dashboard.dashboard_id"
-                    class="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
-                    <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                    class="dashboard-picker-chip inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs">
+                    <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-current"></span>
                     {{ dashboard.title }}
                     <button type="button" :aria-label="'حذف انتخاب ' + dashboard.title" @click="form.dashboardIds = form.dashboardIds.filter(id => id !== dashboard.dashboard_id)">×</button>
                   </span>
@@ -738,5 +738,32 @@ onMounted(load_data)
 }
 select.form-control { color-scheme: dark; }
 textarea.form-control { min-height: 88px; }
+
+.form-control.dashboard-picker-trigger,
+.dashboard-picker-panel {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  color: var(--ui-text);
+}
+.form-control.dashboard-picker-trigger.is-placeholder { color: var(--ui-muted); }
+.form-control.dashboard-picker-trigger:hover,
+.dashboard-picker-option:hover,
+.dashboard-picker-option:focus-within {
+  background: var(--ui-layer-hover, var(--ui-raised));
+}
+.form-control.dashboard-picker-trigger:focus-visible {
+  border-color: var(--ui-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-focus) 22%, transparent);
+}
+.dashboard-picker-chip {
+  background: color-mix(in srgb, var(--ui-good) 10%, var(--ui-surface));
+  border-color: color-mix(in srgb, var(--ui-good) 42%, var(--ui-line));
+  color: var(--ui-good);
+}
+.dashboard-picker-chip button:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) { .form-control { transition: none; } }
 </style>

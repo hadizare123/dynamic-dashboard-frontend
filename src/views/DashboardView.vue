@@ -389,6 +389,12 @@ onBeforeUnmount(() => {
     var(--dashboard-bg);
 }
 
+:root[data-theme="light"] .dashboard-shell {
+  --dashboard-accent: var(--ui-muted);
+  --dashboard-card-bg: var(--ui-surface);
+  background: var(--page-background);
+}
+
 .background-effects {
   position: fixed;
   inset: 0;

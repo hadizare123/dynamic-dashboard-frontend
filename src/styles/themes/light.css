@@ -11,4 +11,8 @@
   --ui-good: #065f46;
   --ui-warning: #854d0e;
   --ui-danger: #9f1239;
+  --ui-layer: color-mix(in srgb, var(--ui-surface) 94%, #24406b);
+  --ui-layer-hover: color-mix(in srgb, var(--ui-surface) 87%, #24406b);
+  --ui-violet: #5b21b6;
+  --ui-on-solid: #fff;
 }

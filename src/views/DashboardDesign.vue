@@ -203,7 +203,7 @@ async function save() {
           <strong>{{ name(tile.id) }}</strong>
           <span class="text-xs text-gray-400"> · {{ tile.width }} × {{ tile.height }}</span>
           <WidgetThumbnail :widget="widgetById(tile.id)" />
-          <button @pointerdown.stop @click="selected = tile.id">تغییر محدوده</button>
+          <button data-action="edit" @pointerdown.stop @click="selected = tile.id">تغییر محدوده</button>
           <button data-action="delete" @pointerdown.stop @click="tiles = tiles.filter(item => item.id !== tile.id); selected = null">حذف از داشبورد</button>
         </article>
         <div v-if="rectangle" class="preview" :style="position(rectangle)"></div>
@@ -248,5 +248,22 @@ button:disabled { opacity:.5 }
 .widget-card { text-align:right; padding:12px; background:#292634; transition:border-color .15s,background .15s }
 .widget-card:hover { background:#303247 }
 .widget-card strong { display:block; margin:8px 0; overflow-wrap:anywhere }
-button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid #7dd3fc; outline-offset:3px }
+button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--ui-focus); outline-offset:3px }
+:root[data-theme="light"] .board { background-color:var(--ui-layer); background-image:linear-gradient(to right,var(--ui-line) 1px,transparent 1px),linear-gradient(to bottom,var(--ui-line) 1px,transparent 1px); outline-color:var(--ui-line) }
+:root[data-theme="light"] .tile,
+:root[data-theme="light"] .widget-card,
+:root[data-theme="light"] button,
+:root[data-theme="light"] select,
+:root[data-theme="light"] input {
+  background:var(--ui-surface); border-color:var(--ui-line); color:var(--ui-text)
+}
+:root[data-theme="light"] .tile { border-color:var(--ui-muted) }
+:root[data-theme="light"] .widget-card:hover,
+:root[data-theme="light"] button[aria-pressed="true"],
+:root[data-theme="light"] .preview { background:var(--ui-layer-hover); border-color:var(--ui-focus) }
+:root[data-theme="light"] .preview { background:var(--ui-selected) }
+:root[data-theme="light"] input::placeholder { color:var(--ui-muted); opacity:1 }
+:root[data-theme="light"] .preview-link { color:var(--ui-focus) }
+:root[data-theme="light"] .save-status { color:var(--ui-muted) }
+:root[data-theme="light"] .save-status.changed { color:var(--ui-warning) }
 </style>

@@ -1,7 +1,3 @@
-.semantic-shell .ui-page {
-  color-scheme: var(--ui-scheme);
-  color: var(--ui-text);
-}
 .ui-page .ui-panel {
   background: var(--ui-surface);
   color: var(--ui-text);

@@ -8,8 +8,8 @@ const labels = { KPI:'کارت آماری', CHART_BAR:'نمودار میله‌�
   <div class="thumbnail">
     <svg viewBox="0 0 200 72" role="img" :aria-label="'نمای شماتیک ' + (labels[kind] || 'جدول')" preserveAspectRatio="xMidYMid meet">
       <template v-if="kind === 'KPI'">
-        <rect x="14" y="14" width="172" height="44" rx="8" fill="#34d39918"/>
-        <text x="100" y="44" text-anchor="middle" fill="#6ee7b7" font-size="26">۱۲٬۳۴۵</text>
+        <rect x="14" y="14" width="172" height="44" rx="8" fill="var(--thumb-kpi-bg)"/>
+        <text x="100" y="44" text-anchor="middle" fill="var(--thumb-kpi-text)" font-size="26">۱۲٬۳۴۵</text>
       </template>
       <template v-else-if="kind === 'CHART_PIE'">
         <circle cx="100" cy="36" r="24" fill="none" stroke="#a78bfa" stroke-width="12"/>
@@ -30,7 +30,16 @@ const labels = { KPI:'کارت آماری', CHART_BAR:'نمودار میله‌�
   </div>
 </template>
 <style scoped>
-.thumbnail { min-height:0; color:#94a3b8; text-align:center; pointer-events:none }
+.thumbnail {
+  --thumb-kpi-bg: #34d39918;
+  --thumb-kpi-text: #6ee7b7;
+  min-height:0; color:#b5c2d4; text-align:center; pointer-events:none
+}
+:root[data-theme="light"] .thumbnail {
+  --thumb-kpi-bg: #d9f3e7;
+  --thumb-kpi-text: var(--ui-good, #065f46);
+  color:var(--ui-muted, #475569)
+}
 svg { display:block; width:100%; height:70px }
-span { font-size:10px }
+span { font-size:.75rem; line-height:1.5; overflow-wrap:anywhere }
 </style>

@@ -1,14 +1,21 @@
-/* Legacy global data-action utilities are !important until all routes migrate. */
-#app .ui-page :is(.ui-primary, [data-action="create"]) {
+/* Business action roles; usable inside native and teleported dialogs. */
+:root :is(.ui-primary, [data-action="create"]) {
   background: var(--ui-primary) !important;
   border-color: var(--ui-primary) !important;
   color: var(--ui-on-primary) !important;
 }
-#app .ui-page :is(.ui-primary, [data-action="create"]):not(:disabled):hover {
+:root :is(.ui-primary, [data-action="create"]):not(:disabled):hover {
   background: var(--ui-primary-hover) !important;
   border-color: var(--ui-primary-hover) !important;
 }
-.semantic-shell .ui-page [data-action="edit"] { color: var(--ui-focus) !important; }
-.semantic-shell .ui-page [data-action="delete"] { color: var(--ui-danger) !important; }
-.ui-page button:focus-visible { outline-color: var(--ui-focus); }
+:root [data-action="edit"] { --action-color: var(--ui-focus); }
+:root [data-action="delete"] { --action-color: var(--ui-danger); }
+:root :is([data-action="edit"], [data-action="delete"]) {
+  border: 1px solid color-mix(in srgb, var(--action-color) 45%, transparent) !important;
+  background: color-mix(in srgb, var(--action-color) 10%, transparent) !important;
+  color: var(--action-color) !important;
+}
+:root :is([data-action="edit"], [data-action="delete"]):not(:disabled):hover {
+  background: color-mix(in srgb, var(--action-color) 19%, transparent) !important;
+}
 .ui-page button.border:not(:disabled, [data-action]):hover { background: var(--ui-raised); }

@@ -1,0 +1,107 @@
+.app-shell, .ui-page {
+  color: var(--ui-text);
+  color-scheme: var(--ui-scheme);
+}
+
+:where(#app, dialog) :focus-visible {
+  outline: var(--ui-focus-width) solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+:root[data-theme="light"] {
+  scrollbar-color: var(--ui-line) var(--ui-layer);
+}
+
+:root[data-theme="light"] :is(.glass-header, .glass-panel, .glass-card, .chart-card, .data-grid-card, .dashboard-grid-surface) {
+  background: var(--ui-surface) !important;
+  border-color: var(--ui-line) !important;
+  box-shadow: 0 5px 18px #26344916;
+}
+:root[data-theme="light"] :is(.glass-header, .glass-panel, .glass-card)::before { opacity: 0; }
+:root[data-theme="light"] .dashboard-shell .glass-card > .bg-gradient-to-br { display: none; }
+:root[data-theme="light"] .selected-record-details {
+  --surface-color: var(--ui-surface);
+  --border-color: var(--ui-line);
+  --text-color: var(--ui-text);
+  --muted-text-color: var(--ui-muted);
+}
+:root[data-theme="light"] .systems-menu .menu-link.active {
+  background-color: var(--ui-selected);
+  color: var(--ui-focus);
+}
+
+/* Legacy surfaces not yet using shared components. Keep layout and media intact. */
+:root[data-theme="light"] :is(.login-page, .canvas-page) {
+  background: var(--page-background);
+  color: var(--ui-text);
+}
+:root[data-theme="light"] :is(.login-card, .systems-menu, .design-header, .widget-menu, .switch-dialog, .canvas-page .assistant) {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  color: var(--ui-text);
+}
+:root[data-theme="light"] .widget-menu button { background: var(--ui-layer); color: var(--ui-text); border-color: var(--ui-line); }
+:root[data-theme="light"] .widget-menu button:hover { background: var(--ui-layer-hover); }
+:root[data-theme="light"] :is(.login-page .intro, .portal-title, .system-card p, .save-status) { color: var(--ui-muted); }
+:root[data-theme="light"] :is(.login-page .brand-mark, .login-page .password-field button, .preview-link) { color: var(--ui-focus); }
+:root[data-theme="light"] .login-page input { color: var(--ui-text); border-color: var(--ui-line); }
+:root[data-theme="light"] .login-page .login-submit { background: var(--ui-primary); color: var(--ui-on-primary); }
+:root[data-theme="light"] .login-page .login-submit:hover { background: var(--ui-primary-hover); }
+:root[data-theme="light"] .login-page .login-error { color: var(--ui-danger); }
+:root[data-theme="light"] .preview-card--personnel { --preview-accent: var(--ui-good); }
+:root[data-theme="light"] .preview-card--organization { --preview-accent: var(--ui-warning); }
+:root[data-theme="light"] .preview-card--evaluation { --preview-accent: var(--ui-danger); }
+:root[data-theme="light"] :is(.preview-card h2, .systems-menu .menu-link:not(.active)) { color: var(--ui-text); }
+:root[data-theme="light"] .systems-menu :is(.menu-header, .settings-links) { border-color: var(--ui-line); }
+:root[data-theme="light"] .systems-menu :is(.menu-toggle, .menu-link:not(.active):hover) { background: var(--ui-layer); }
+:root[data-theme="light"] :is(.delete-dialog, .form-control) { color: var(--ui-text); color-scheme: light; }
+:root[data-theme="light"] :is(.form-control, .form-control:hover) { border-color: var(--ui-line); }
+:root[data-theme="light"] .form-control:focus { border-color: var(--ui-focus); }
+:root[data-theme="light"] .form-control::placeholder { color: var(--ui-muted); }
+:root[data-theme="light"] :is(.theme-settings, .theme-settings .palette-toggle, .theme-settings .color-name) { color: var(--ui-text); }
+:root[data-theme="light"] .theme-settings { background: var(--ui-layer); border-color: var(--ui-line); }
+:root[data-theme="light"] .theme-settings .reset-color { color: var(--ui-muted); }
+:root[data-theme="light"] .theme-settings .color-settings { border-color: var(--ui-line); }
+:root[data-theme="light"] .theme-settings .color-area:focus-visible { outline-color: var(--ui-focus); }
+:root[data-theme="light"] .preview-page { --accent: var(--ui-warning); --line: var(--ui-line); color: var(--ui-text); }
+:root[data-theme="light"] .preview-page :is(.back-link, .badge) { color: var(--ui-focus); }
+:root[data-theme="light"] .preview-page :is(p, figcaption, small) { color: var(--ui-muted); }
+:root[data-theme="light"] .preview-page :is(.preview-figure, .profile-frame, .evaluation-frame, .chart-node, .appointment-card, .profile-tile) { background: var(--ui-layer); color: var(--ui-text); border-color: var(--ui-line); }
+:root[data-theme="light"] .preview-page :is(.avatar, .chart-node[aria-pressed="true"]) { background: var(--ui-layer-hover); color: var(--ui-warning); }
+:root[data-theme="light"] .required { color: var(--ui-danger); }
+:root[data-theme="light"] .last-command-page :is(.search-row button, .refresh-button) { color: var(--ui-on-solid); }
+
+:root[data-theme="light"] .canvas-page .canvas {
+  --panel: var(--ui-surface);
+  --line: var(--ui-line);
+  --text: var(--ui-text);
+  --muted: var(--ui-muted);
+  --active: var(--ui-focus);
+  color-scheme: light;
+}
+:root[data-theme="light"] .canvas-page :is(.pane-header, .node-head, .relations li, .links li, .node, .pick-all, .result-grid th, .result-grid td) {
+  background: var(--ui-layer);
+  color: var(--ui-text);
+  border-color: var(--ui-line);
+  outline-color: var(--ui-line);
+}
+:root[data-theme="light"] .canvas-page :is(.back, .canvas button:not(.handle, .column), .canvas select, .canvas input:not([type=checkbox]), .assistant textarea, .sql-editor) {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  color: var(--ui-text);
+}
+:root[data-theme="light"] .canvas-page :is(.canvas button:not(:disabled, .handle):hover, .column[aria-pressed=true]) { background: var(--ui-layer-hover); }
+:root[data-theme="light"] .canvas-page :is(.relation-title, .column-title) { color: var(--ui-text); }
+:root[data-theme="light"] .canvas-page .canvas .board {
+  background: radial-gradient(circle, var(--ui-line) 1px, transparent 1.4px) 0 0 / 18px 18px, var(--ui-layer);
+}
+:root[data-theme="light"] .canvas-page .join-inner { --join-color: var(--ui-good); }
+:root[data-theme="light"] .canvas-page .join-left { --join-color: var(--ui-focus); }
+:root[data-theme="light"] .canvas-page .join-right { --join-color: var(--ui-warning); }
+:root[data-theme="light"] .canvas-page .join-full { --join-color: var(--ui-violet); }
+:root[data-theme="light"] .sql-highlight .keyword { color: var(--ui-focus); }
+:root[data-theme="light"] .sql-highlight .function { color: var(--ui-violet); }
+:root[data-theme="light"] .sql-highlight .string { color: var(--ui-good); }
+:root[data-theme="light"] .sql-highlight .identifier { color: var(--ui-text); }
+:root[data-theme="light"] .sql-highlight .number { color: var(--ui-warning); }
+:root[data-theme="light"] .sql-highlight .comment { color: var(--ui-muted); }

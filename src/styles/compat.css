@@ -1,7 +1,234 @@
-/* Opt-in bridge only for templates still using dark Tailwind utilities. */
-.ui-page.ui-legacy [class*="border-white"] { border-color: var(--ui-line); }
-.ui-page.ui-legacy :is(.text-gray-400, .text-gray-300) { color: var(--ui-muted); }
-.ui-page.ui-legacy :is(h1, span[class~="text-white"]) { color: var(--ui-text); }
-.ui-page.ui-legacy .text-sky-300 { color: var(--ui-focus); }
-.ui-page.ui-legacy :is(.text-emerald-300, .text-emerald-200) { color: var(--ui-good); }
-.ui-page.ui-legacy :is(.text-rose-400, .text-red-200) { color: var(--ui-danger); }
+/* Existing Vue utility classes; new UI uses semantic tokens and shared components.
+   Light theme only. Preserve media and backdrop colors. */
+
+:root[data-theme="light"] :is(
+  [class~="accent-emerald-500"]
+) { accent-color: var(--ui-good); }
+
+:root[data-theme="light"] :is(
+  [class~="accent-sky-500"]
+) { accent-color: var(--ui-focus); }
+
+:root[data-theme="light"] :is(
+  [class~="bg-[#17151C]"],
+  [class~="bg-[#1f1b24]"],
+  [class~="bg-[#211e28]"],
+  [class~="bg-[#292531]"],
+  [class~="bg-[#34303d]"],
+  [class~="bg-gray-800"],
+  [class~="bg-slate-900"],
+  [class~="focus:bg-slate-700"]:focus
+) { background-color: var(--ui-surface); }
+
+:root[data-theme="light"] :is(
+  [class~="bg-[#211e28]/95"],
+  [class~="bg-gray-800/60"],
+  [class~="bg-white/10"],
+  [class~="bg-white/5"]
+) { background-color: var(--ui-layer); }
+
+:root[data-theme="light"] :is(
+  [class~="bg-amber-500/10"],
+  [class~="bg-amber-500/15"],
+  [class~="bg-amber-900/30"]
+) { background-color: color-mix(in srgb, var(--ui-warning) 12%, transparent); }
+
+:root[data-theme="light"] :is(
+  [class~="bg-blue-400/5"],
+  [class~="bg-blue-500/10"],
+  [class~="bg-blue-500/15"],
+  [class~="bg-blue-600/10"],
+  [class~="bg-blue-600/20"],
+  [class~="bg-sky-400/10"],
+  [class~="bg-sky-500/10"],
+  [class~="bg-sky-500/20"]
+) { background-color: color-mix(in srgb, var(--ui-focus) 12%, transparent); }
+
+:root[data-theme="light"] :is(
+  [class~="bg-emerald-400/10"],
+  [class~="bg-emerald-500/10"],
+  [class~="bg-emerald-500/15"]
+) { background-color: color-mix(in srgb, var(--ui-good) 12%, transparent); }
+
+:root[data-theme="light"] :is(
+  [class~="bg-indigo-500/20"],
+  [class~="bg-violet-400/5"]
+) { background-color: color-mix(in srgb, var(--ui-violet) 12%, transparent); }
+
+:root[data-theme="light"] :is(
+  [class~="bg-red-500/10"],
+  [class~="bg-rose-500/10"],
+  [class~="bg-rose-900/30"]
+) { background-color: color-mix(in srgb, var(--ui-danger) 12%, transparent); }
+
+:root[data-theme="light"] :is(
+  [class~="border-amber-500/30"]
+) { border-color: color-mix(in srgb, var(--ui-warning) 48%, var(--ui-surface)); }
+
+:root[data-theme="light"] :is(
+  [class~="border-blue-400/20"],
+  [class~="border-blue-400/40"],
+  [class~="border-blue-500/20"],
+  [class~="border-blue-500/30"],
+  [class~="border-sky-400"],
+  [class~="border-sky-400/30"],
+  [class~="border-sky-400/40"],
+  [class~="focus:border-sky-400"]:focus,
+  [class~="hover:border-blue-400/60"]:hover,
+  [class~="hover:border-blue-500/60"]:hover
+) { border-color: color-mix(in srgb, var(--ui-focus) 48%, var(--ui-surface)); }
+
+:root[data-theme="light"] :is(
+  [class~="border-emerald-400/20"],
+  [class~="border-emerald-400/30"],
+  [class~="border-emerald-400/50"],
+  [class~="border-emerald-500/30"]
+) { border-color: color-mix(in srgb, var(--ui-good) 48%, var(--ui-surface)); }
+
+:root[data-theme="light"] :is(
+  [class~="border-gray-600"],
+  [class~="border-gray-700"],
+  [class~="border-gray-700/60"],
+  [class~="border-gray-800"],
+  [class~="border-gray-800/60"],
+  [class~="border-gray-800/80"],
+  [class~="border-slate-400"],
+  [class~="border-slate-500"],
+  [class~="border-slate-600"],
+  [class~="border-white/10"],
+  [class~="border-white/15"],
+  [class~="border-white/20"],
+  [class~="border-white/5"],
+  [class~="divide-gray-800/60"] > :not([hidden]) ~ :not([hidden]),
+  [class~="divide-slate-500/30"] > :not([hidden]) ~ :not([hidden]),
+  [class~="divide-white/10"] > :not([hidden]) ~ :not([hidden])
+) { border-color: var(--ui-line); }
+
+:root[data-theme="light"] :is(
+  [class~="border-red-400/30"],
+  [class~="border-rose-400/20"],
+  [class~="border-rose-400/30"],
+  [class~="border-rose-500/30"]
+) { border-color: color-mix(in srgb, var(--ui-danger) 48%, var(--ui-surface)); }
+
+:root[data-theme="light"] :is(
+  [class~="border-violet-400/20"],
+  [class~="hover:border-violet-400/60"]:hover
+) { border-color: color-mix(in srgb, var(--ui-violet) 48%, var(--ui-surface)); }
+
+:root[data-theme="light"] :is(
+  [class~="fill-[#211e28]"]
+) { fill: var(--ui-surface); }
+
+:root[data-theme="light"] :is(
+  [class~="focus-visible:outline-blue-300"]:focus-visible,
+  [class~="focus-visible:outline-blue-400"]:focus-visible,
+  [class~="focus-visible:outline-sky-300"]:focus-visible,
+  [class~="focus-visible:outline-violet-400"]:focus-visible
+) { outline-color: var(--ui-focus); }
+
+:root[data-theme="light"] :is(
+  [class~="focus-within:ring-sky-400"]:focus-within,
+  [class~="focus:ring-emerald-300/60"]:focus
+) { --tw-ring-color: color-mix(in srgb, var(--ui-focus) 50%, transparent); }
+
+:root[data-theme="light"] :is(
+  .group:hover [class~="group-hover:text-blue-400"],
+  [class~="text-blue-200"],
+  [class~="text-blue-300"],
+  [class~="text-blue-400"],
+  [class~="text-sky-200"],
+  [class~="text-sky-300"]
+) { color: var(--ui-focus); }
+
+:root[data-theme="light"] :is(
+  [class~="hover:bg-blue-500/25"]:hover,
+  [class~="hover:bg-sky-500/20"]:hover
+) { background-color: color-mix(in srgb, var(--ui-focus) 19%, transparent); }
+
+:root[data-theme="light"] :is(
+  [class~="hover:bg-emerald-500/10"]:hover,
+  [class~="hover:bg-emerald-500/25"]:hover
+) { background-color: color-mix(in srgb, var(--ui-good) 19%, transparent); }
+
+:root[data-theme="light"] :is(
+  [class~="hover:bg-gray-700"]:hover,
+  [class~="hover:bg-gray-800"]:hover,
+  [class~="hover:bg-gray-800/30"]:hover,
+  [class~="hover:bg-gray-800/50"]:hover,
+  [class~="hover:bg-gray-800/70"]:hover,
+  [class~="hover:bg-slate-700"]:hover,
+  [class~="hover:bg-white/10"]:hover,
+  [class~="hover:bg-white/5"]:hover
+) { background-color: var(--ui-layer-hover); }
+
+:root[data-theme="light"] :is(
+  [class~="hover:bg-rose-500/10"]:hover,
+  [class~="hover:bg-rose-500/20"]:hover
+) { background-color: color-mix(in srgb, var(--ui-danger) 19%, transparent); }
+
+:root[data-theme="light"] :is(
+  [class~="hover:text-white"]:hover,
+  [class~="text-gray-100"],
+  [class~="text-gray-200"],
+  [class~="text-slate-100"],
+  [class~="text-slate-200"],
+  [class~="text-white"]
+) { color: var(--ui-text); }
+
+:root[data-theme="light"] :is(
+  [class~="placeholder:text-slate-300"]::placeholder,
+  [class~="text-gray-300"],
+  [class~="text-gray-400"],
+  [class~="text-gray-500"],
+  [class~="text-gray-600"],
+  [class~="text-slate-300"],
+  [class~="text-slate-400"],
+  [class~="text-slate-500"],
+  [class~="text-slate-600"]
+) { color: var(--ui-muted); }
+
+:root[data-theme="light"] :is(
+  [class~="text-amber-200"],
+  [class~="text-amber-300"]
+) { color: var(--ui-warning); }
+
+:root[data-theme="light"] :is(
+  [class~="text-emerald-100"],
+  [class~="text-emerald-200"],
+  [class~="text-emerald-300"],
+  [class~="text-emerald-500"]
+) { color: var(--ui-good); }
+
+:root[data-theme="light"] :is(
+  [class~="text-indigo-300"],
+  [class~="text-violet-300"]
+) { color: var(--ui-violet); }
+
+:root[data-theme="light"] :is(
+  [class~="text-red-200"],
+  [class~="text-red-200/80"],
+  [class~="text-rose-200"],
+  [class~="text-rose-300"],
+  [class~="text-rose-400"]
+) { color: var(--ui-danger); }
+
+:root[data-theme="light"] :is(
+  [class~="bg-blue-400"],
+  [class~="bg-sky-700"],
+  [class~="hover:bg-sky-600"]:hover
+) { background-color: var(--ui-focus); color: var(--ui-on-solid); }
+
+:root[data-theme="light"] :is(
+  [class~="bg-emerald-400"],
+  [class~="bg-emerald-600"],
+  [class~="hover:bg-emerald-500"]:hover
+) { background-color: var(--ui-primary); color: var(--ui-on-solid); }
+
+:root[data-theme="light"] :is(
+  [class~="bg-rose-600"],
+  [class~="hover:bg-rose-500"]:hover
+) { background-color: var(--ui-danger); color: var(--ui-on-solid); }
+
+/* Placeholder pseudo-elements cannot appear inside :is(). */
+:root[data-theme="light"] [class~="placeholder:text-slate-300"]::placeholder { color: var(--ui-muted); }
