@@ -1,8 +1,10 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, useId } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { apiFetch } from '../../../api/authApi'
 import DateParameterFields from '../../../components/dashboard/DateParameterFields.vue'
 import UiModal from '../../../shared/ui/UiModal.vue'
+
+const props = defineProps({ personnel: { type: Object, default: null } })
 
 const dateSchema = [
   { name: 'start_date', label: 'تاریخ شروع', required: true },
@@ -37,6 +39,9 @@ const personnelError = computed(() => submitted.value && !form.value.hr_c_bpartn
 const positionError = computed(() => submitted.value && !form.value.oc_v_ad_org_id ? 'انتخاب پست سازمانی الزامی است.' : '')
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 const selected = computed(() => rows.value.find(row => row.id === selectedId.value) || null)
+const personnelLabel = computed(() => props.personnel
+  ? `${props.personnel.person_identifier} — ${props.personnel.person_name} ${props.personnel.person_family}`
+  : 'ابتدا یک رکورد از فهرست پرسنل انتخاب کنید')
 const dateFormatter = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' })
 
 function formatDate(value) {
@@ -142,7 +147,13 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
+    if (!props.personnel) {
+      rows.value = []
+      total.value = 0
+      return
+    }
     const params = new URLSearchParams({ page: String(page.value), page_size: String(pageSize), search: search.value })
+    params.set('personnel_id', String(props.personnel.id))
     if (sortBy.value) {
       params.set('sort_by', sortBy.value)
       params.set('sort_dir', sortDir.value)
@@ -181,13 +192,12 @@ function sort(column) {
 function reset() {
   submitted.value = false
   editingId.value = null
-  selectedPersonnel.value = null
   activePicker.value = null
   personnelOptions.value = []
   positionOptions.value = []
   personSearch.value = ''
   positionSearch.value = ''
-  form.value = { hr_c_bpartners_id: '', oc_v_ad_org_id: '', start_date: '', end_date: '' }
+  form.value = { hr_c_bpartners_id: props.personnel?.id || '', oc_v_ad_org_id: '', start_date: '', end_date: '' }
   error.value = ''
 }
 
@@ -196,8 +206,6 @@ function edit(row = selected.value) {
   submitted.value = false
   editingId.value = row.id
   selectedId.value = row.id
-  selectedPersonnel.value = { hr_c_bpartners_id: row.hr_c_bpartners_id, person_identifier: row.personnel_identifier, person_name: row.person_name, person_family: row.person_family }
-  personSearch.value = `${row.personnel_identifier} — ${row.person_name} ${row.person_family}`
   positionSearch.value = positionLabel(row.position_name, row.position_code)
   form.value = { hr_c_bpartners_id: row.hr_c_bpartners_id, oc_v_ad_org_id: row.oc_v_ad_org_id, start_date: row.start_date || '', end_date: row.end_date || '' }
   error.value = ''
@@ -266,20 +274,34 @@ function loadPositions() {
 }
 
 onMounted(async () => {
+  form.value.hr_c_bpartners_id = props.personnel?.id || ''
   await load()
   try { if (positions.value === null) await loadPositions() }
   catch (exception) { error.value = exception.message }
+})
+
+watch(() => props.personnel?.id, async () => {
+  editingId.value = null
+  selectedId.value = null
+  submitted.value = false
+  form.value = { hr_c_bpartners_id: props.personnel?.id || '', oc_v_ad_org_id: '', start_date: '', end_date: '' }
+  positionSearch.value = ''
+  positionOptions.value = []
+  page.value = 1
+  await load()
 })
 </script>
 
 <template>
   <section class="appointments-page">
-    <div class="appointment-heading"><div><h2>انتصابات پرسنلی</h2><p>ثبت و مدیریت پست سازمانی هر پرسنل با تاریخ اعتبار</p></div><span class="readiness">{{ total.toLocaleString('fa-IR') }} رکورد</span></div>
+    <div class="appointment-heading"><div><h2>انتصابات پرسنل انتخاب‌شده</h2><p>ثبت و مدیریت پست‌های سازمانی همین رکورد پرسنلی با تاریخ اعتبار</p></div><span class="readiness">{{ total.toLocaleString('fa-IR') }} رکورد</span></div>
+    <div v-if="personnel" class="personnel-context" aria-live="polite"><strong>انتصابات مربوط به:</strong><span>{{ personnelLabel }}</span></div>
+    <div v-else class="personnel-context empty-context" role="status">برای ثبت یا مشاهده انتصابات، ابتدا یک رکورد را از جدول اطلاعات پرسنلی انتخاب کنید.</div>
     <section class="appointment-panel appointment-form-panel">
-      <div class="panel-title"><h3>{{ editingId === null ? 'ثبت انتصاب جدید' : 'ویرایش انتصاب' }}</h3><span class="required-note">فیلدهای ستاره‌دار الزامی هستند</span></div>
+      <div class="panel-title"><h3>{{ editingId === null ? 'ثبت انتصاب برای پرسنل انتخاب‌شده' : 'ویرایش انتصاب پرسنل انتخاب‌شده' }}</h3><span class="required-note">فیلدهای ستاره‌دار الزامی هستند</span></div>
       <form class="appointment-form" lang="fa" novalidate @submit.prevent="save">
         <div class="appointment-field">
-          <label>پرسنل <span aria-hidden="true">*</span><div class="lookup-row"><input v-model="personSearch" name="personnel_lookup" type="search" aria-required="true" :aria-invalid="Boolean(personnelError)" :aria-describedby="personnelError ? personnelErrorId : undefined" placeholder="شماره، نام یا نام خانوادگی؛ سپس جست‌وجو" @keydown.enter.prevent="searchPersonnel"><button type="button" @click="searchPersonnel">جست‌وجو</button></div></label>
+          <label>پرسنل <span aria-hidden="true">*</span><input :value="personnelLabel" name="personnel_lookup" type="text" readonly :disabled="!personnel" aria-readonly="true" :aria-invalid="Boolean(personnelError)" :aria-describedby="personnelError ? personnelErrorId : undefined" /></label>
           <p v-if="personnelError" :id="personnelErrorId" class="appointment-field-error" role="status">{{ personnelError }}</p>
         </div>
         <div class="appointment-field">
@@ -314,6 +336,9 @@ onMounted(async () => {
 .appointments-page { color: var(--skin-text, #eef2ff); }
 .appointment-heading, .panel-title, .table-actions { display:flex; align-items:center; justify-content:space-between; gap:14px; }
 .appointment-heading { margin-bottom:18px; } h2,h3,p { margin:0; } .appointment-heading h2 { font-size:1.25rem; } .appointment-heading p,.panel-title span { margin-top:5px; color:var(--skin-muted,#aab4ca); font-size:.78rem; }
+.personnel-context { display:flex; align-items:center; gap:10px; margin:0 0 16px; padding:11px 14px; border:1px solid var(--skin-accent,#93c5fd); border-radius:12px; background:color-mix(in srgb,var(--skin-accent,#93c5fd) 12%,var(--skin-panel,#211f2a)); }
+.personnel-context strong { color:var(--skin-accent,#93c5fd); }
+.empty-context { color:var(--skin-muted,#aab4ca); }
 .readiness { padding:7px 12px; border:1px solid var(--skin-line,#525b72); border-radius:999px; color:var(--skin-accent,#93c5fd); font-size:.78rem; }
 .appointment-panel { margin-top:16px; padding:18px; border:1px solid var(--skin-line,#525b72); border-radius:16px; background:var(--skin-panel,#211f2a); box-shadow:0 14px 32px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.05); }
 .panel-title { border-bottom:1px solid var(--skin-line,#525b72); padding-bottom:12px; } .panel-title h3 { font-size:1rem; } .required-note { color:#fb7185 !important; }

@@ -22,7 +22,7 @@ const group = computed(() => selectedGroup.value.parents.at(-1))
 const backTo = computed(() => archiveGroupLocation(selectedGroup.value.parents.slice(0, -1).map(item => item.id)))
 const today = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(new Date())
 const descriptions = {
-  documents: 'جست‌وجو و مشاهدهٔ پرونده‌ها',
+  documents: 'جست‌وجو و مشاهدهٔ اسناد',
   'archive-settings': 'مدیریت مسیرهای بایگانی',
   'archive-categories': 'مدیریت دسته‌های اسناد',
   'archive-convert-pdf': 'تبدیل تصاویر به سند PDF',
@@ -53,7 +53,7 @@ const icons = {
         <div class="overview-main">
           <span class="overview-badge">فضای کاری شما</span>
           <h2>اسناد سازمان، در یک نگاه</h2>
-          <p>از میانبرهای پایین صفحه به پرونده‌های پرسنلی، دسته‌بندی اسناد و سایر بخش‌های بایگانی دسترسی داشته باشید.</p>
+          <p>از میانبرهای پایین صفحه به اسناد، دسته‌بندی اسناد و سایر بخش‌های بایگانی دسترسی داشته باشید.</p>
           <svg class="overview-illustration" viewBox="0 0 120 120" fill="none" aria-hidden="true">
             <rect x="20" y="34" width="80" height="65" rx="12" stroke="currentColor" stroke-width="3"/>
             <path d="M15 34h90V25a8 8 0 0 0-8-8H23a8 8 0 0 0-8 8v9ZM46 55h28M40 69h40M44 83h32" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>

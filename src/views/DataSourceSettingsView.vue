@@ -7,6 +7,7 @@ const can = action => canManage(`dashboard.data_sources.source_${action}`)
 const ports = { postgresql: 5432, mssql: 1433, oracle: 1521 }
 const rows = ref([])
 const draft = ref(null)
+const formOpen = ref(false)
 const busy = ref(false)
 const error = ref('')
 const message = ref('')
@@ -50,6 +51,12 @@ function start() {
   if (busy.value || !can('create')) return
   error.value = message.value = ''
   draft.value = defaults()
+  formOpen.value = true
+}
+
+function toggleForm() {
+  if (!draft.value) { start(); return }
+  formOpen.value = !formOpen.value
 }
 
 function addHeader(name = '', saved = false) {
@@ -65,6 +72,7 @@ function edit(id) {
     draft.value = { ...defaults(), ...data, ...config, db_type: data.db_type?.toLowerCase() ?? 'postgresql',
       bodyText: config.body == null ? '' : JSON.stringify(config.body, null, 2) }
     for (const name of data.header_names ?? []) addHeader(name, true)
+    formOpen.value = true
   })
 }
 
@@ -105,6 +113,7 @@ function save() {
   return run(async () => {
     await request(f.source_id ? `/${f.source_id}` : '', f.source_id ? 'PUT' : 'POST', payload(f))
     draft.value = null
+    formOpen.value = false
     await refreshAfter('منبع داده ذخیره شد.')
   })
 }
@@ -127,7 +136,7 @@ function remove(row) {
   })
 }
 
-onMounted(() => run(list))
+onMounted(() => { if (can('create')) start(); run(list) })
 </script>
 
 <template>
@@ -140,9 +149,13 @@ onMounted(() => run(list))
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="busy" role="status">در حال انجام درخواست…</p>
 
-    <form v-if="draft" class="source-panel" autocomplete="off" @submit.prevent="save">
-      <h2>{{ draft.source_id ? 'ویرایش منبع داده' : 'منبع دادهٔ جدید' }}</h2>
-      <fieldset :disabled="busy" class="source-grid">
+    <section v-if="can('create') || draft" class="source-panel source-form-panel">
+      <button type="button" class="form-toggle" :disabled="busy" :aria-expanded="formOpen" aria-controls="source-form-panel" @click="toggleForm">
+        <span class="toggle-icon" aria-hidden="true">{{ formOpen ? '⌃' : '⌄' }}</span>
+        <span><strong>{{ draft?.source_id ? 'ویرایش منبع داده' : 'ثبت منبع دادهٔ جدید' }}</strong><small>{{ formOpen ? 'برای بستن کلیک کنید' : 'برای باز کردن کلیک کنید' }}</small></span>
+      </button>
+    <form id="source-form-panel" v-show="draft && formOpen" class="source-form" autocomplete="off" @submit.prevent="save">
+      <fieldset v-if="draft" :disabled="busy" class="source-grid">
         <label>نام نمایشی<input v-model="draft.display_name" required maxlength="100"></label>
         <label>کلید منبع<input v-model.trim="draft.source_key" required maxlength="50" pattern="[A-Za-z][A-Za-z0-9_]*" dir="ltr"></label>
         <label>نوع منبع<select v-model="draft.source_kind" :disabled="!!draft.source_id"><option value="DATABASE">پایگاه داده</option><option value="HTTP_SERVICE">سرویس HTTP</option></select></label>
@@ -176,11 +189,12 @@ onMounted(() => run(list))
             </div>
           </div>
         </template>
-        <div class="source-actions wide"><button type="submit" class="primary">ذخیرهٔ منبع</button><button type="button" @click="draft = null; error = ''; message = ''">انصراف</button></div>
+        <div class="source-actions wide"><button type="submit" class="primary">ذخیرهٔ منبع</button><button type="button" @click="draft = null; formOpen = false; error = ''; message = ''">انصراف</button></div>
       </fieldset>
     </form>
+    </section>
 
-    <section v-else class="source-panel" aria-labelledby="sources-heading">
+    <section class="source-panel" aria-labelledby="sources-heading">
       <h2 id="sources-heading">فهرست منابع</h2>
       <div class="source-actions">
         <button v-if="can('create')" type="button" class="primary" :disabled="busy" @click="start">منبع دادهٔ جدید</button>
@@ -208,6 +222,12 @@ h1 { font-size: 1.45rem; }
 p, small { color: var(--ui-muted, #cbd5e1); }
 small { display: block; }
 .source-panel { margin-block-start: 1rem; padding: clamp(.75rem, 3vw, 1.25rem); border: 1px solid var(--ui-line, #526078); border-radius: .85rem; background: var(--ui-surface, #242635); }
+.source-form-panel { padding: 0; overflow: hidden; }
+button.form-toggle { display: flex; align-items: center; gap: .75rem; width: 100%; padding: 1.25rem; border: 0; border-radius: 0; background: transparent; color: inherit; text-align: right; cursor: pointer; }
+.form-toggle strong { display: block; font-size: 1.1rem; }
+.form-toggle small { margin-top: .15rem; }
+.toggle-icon { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: .75rem; background: color-mix(in srgb, var(--ui-good, #10b981) 15%, transparent); color: var(--ui-good, #10b981); font-size: 1.25rem; }
+.source-form { padding: 1.25rem; border-top: 1px solid var(--ui-line, #526078); }
 .source-grid, .header-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .85rem; min-width: 0; }
 .wide { grid-column: 1 / -1; }
 label { display: grid; align-content: start; gap: .3rem; min-width: 0; }

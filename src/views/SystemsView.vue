@@ -68,6 +68,9 @@ async function signOut() {
         <RouterLink v-if="canArchive" to="/documents" class="menu-link" title="بایگانی اسناد" aria-label="بایگانی اسناد">
           <span aria-hidden="true">▱</span><span v-if="!menuCollapsed">بایگانی اسناد</span>
         </RouterLink>
+        <RouterLink v-if="canOpen('portal.base_information')" :to="{ name: 'base-information' }" class="menu-link" exact-active-class="active" title="اطلاعات پایه" aria-label="اطلاعات پایه">
+          <span aria-hidden="true">▤</span><span v-if="!menuCollapsed">اطلاعات پایه</span>
+        </RouterLink>
         <RouterLink v-for="preview in visiblePreviews" :key="preview.name" :to="{ name: preview.name }" class="menu-link" exact-active-class="active" :title="preview.title" :aria-label="preview.title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true"><path :d="preview.icon" /></svg>
           <span v-if="!menuCollapsed">{{ preview.title }}</span>
@@ -93,7 +96,7 @@ async function signOut() {
         <div class="flex items-center gap-4 text-sm"><span class="text-slate-400">{{ sessionUser?.username }}</span><button type="button" :disabled="busy" @click="signOut" class="rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-2 text-rose-200 hover:bg-rose-500/20 disabled:opacity-50">{{ busy ? 'در حال خروج…' : 'خروج از حساب' }}</button></div>
       </header>
       <p v-if="error" role="alert" class="mt-4 text-rose-300">{{ error }}</p>
-      <RouterView v-if="route.meta.portalSettings || route.meta.portalPreview" />
+      <RouterView v-if="route.meta.portalSettings || route.meta.portalPreview || route.meta.portalBaseInformation" />
       <section v-else class="selection-page py-8 sm:py-10">
         <p v-if="route.query.denied === '1'" role="alert" class="text-amber-300">نقش‌های شما مجوز ورود به سامانهٔ درخواستی را ندارند.</p>
         <p v-if="!canDashboard && !canArchive" class="mt-4 text-slate-300">برای حساب شما دسترسی به داشبورد و بایگانی تعریف نشده است.</p>
@@ -107,7 +110,7 @@ async function signOut() {
           <router-link v-if="canArchive" to="/documents" class="system-card border border-violet-400/20 bg-violet-400/5 hover:border-violet-400/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-400">
             <div class="system-card-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-violet-300" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8m-8 4h5"/></svg><span class="rounded-full bg-amber-500/10 px-3 py-1 text-xs text-amber-200">در حال توسعه</span></div>
             <h2>سامانه بایگانی اسناد</h2>
-            <p>مرور پرونده‌ها، جست‌وجوی اسناد و مشاهدهٔ تصاویر و فایل‌های PDF.</p>
+            <p>مرور اسناد، جست‌وجوی اسناد و مشاهدهٔ تصاویر و فایل‌های PDF.</p>
             <span class="system-card-link text-violet-300"><span>ورود به بایگانی اسناد</span><span aria-hidden="true">←</span></span>
           </router-link>
           <RouterLink v-for="preview in visiblePreviews" :key="preview.name" :to="{ name: preview.name }"

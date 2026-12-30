@@ -12,7 +12,7 @@ const stage = ref(null), tree = ref(null), panel = ref(null), closeButton = ref(
 const organization = ref(null), loadError = ref(''), loading = ref(true)
 const addingNode = ref(null)
 const canCreate = computed(() => canOpen('portal.organization_chart.create'))
-const appointments = {}
+const appointments = reactive({})
 const post = ref(null), selectedId = ref(''), today = ref(businessDate())
 const postAppointments = computed(() => (appointments[post.value?.id] ?? []).map((entry, index) =>
   entry.appointmentId ? entry : { ...entry, appointmentId: `legacy-${entry.id}-${index}` }))
@@ -38,7 +38,7 @@ const layout = computed(() => organization.value
 const scale = ref(1), x = ref(0), y = ref(0)
 const query = ref(''), searchInput = ref(null), resultsOpen = ref(false), activeMatch = ref(null)
 const pageSize = 8, resultLimit = ref(pageSize)
-const results = computed(() => searchChart(organization.value, query.value, resultLimit.value))
+const results = computed(() => searchChart(organization.value, query.value, resultLimit.value, appointments))
 const trail = computed(() => new Set(activeMatch.value?.trail))
 const targetId = computed(() => activeMatch.value?.trail.at(-1))
 const targetCard = computed(() => targetId.value
@@ -276,6 +276,17 @@ function onEscape(event) {
   closePanel()
 }
 provide('organizationCards', { toggle, show, addNode, canCreate, today, appointments })
+async function loadAppointments() {
+  const response = await apiFetch('/api/organization/chart/appointments')
+  if (!response.ok) throw new Error('دریافت انتصابات چارت سازمانی انجام نشد.')
+  const rows = await response.json()
+  for (const key of Object.keys(appointments)) delete appointments[key]
+  for (const row of rows) {
+    const key = String(row.postId)
+    if (!appointments[key]) appointments[key] = []
+    appointments[key].push(row)
+  }
+}
 onMounted(async () => {
   observer = new ResizeObserver(resize)
   observer.observe(stage.value)
@@ -283,7 +294,10 @@ onMounted(async () => {
   document.addEventListener('pointerdown', rememberPointerStart, true)
   document.addEventListener('click', onOutsideClick)
   try {
-    const response = await apiFetch('/api/organization/chart')
+    const [response] = await Promise.all([
+      apiFetch('/api/organization/chart'),
+      loadAppointments(),
+    ])
     if (!response.ok) throw new Error('دریافت چارت سازمانی انجام نشد.')
     organization.value = buildChart(await response.json())
     if (organization.value) manualOpened.set(organization.value.id, 1)

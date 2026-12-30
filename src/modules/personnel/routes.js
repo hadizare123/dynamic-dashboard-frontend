@@ -8,6 +8,7 @@ export const personnelRoutes = [
       { path: '', name: 'portal-personnel', component: () => import('./views/PersonnelHome.vue') },
       { path: 'information', name: 'personnel-information', component: () => import('./views/PersonnelInformation.vue') },
       { path: 'last-command', name: 'personnel-last-command', component: () => import('./views/PersonnelLastCommand.vue') },
+      { path: 'appointments/:personnelId', name: 'personnel-appointments', component: () => import('./views/PersonnelAppointmentsPage.vue') },
     ],
   },
 ]

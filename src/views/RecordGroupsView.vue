@@ -163,7 +163,7 @@ onBeforeUnmount(stopPicker)
         <textarea v-model="group.ruleText" rows="6" required :disabled="busy" aria-describedby="record-rule-note" />
       </label>
       <p v-if="group.formCode === 'archive.documents'" id="record-rule-note" class="hint">
-        شرط برای پرونده‌های پرسنل اعمال می‌شود؛ نمونه: <code dir="ltr">user_id = @user_id@</code>.
+        شرط برای اسناد پرسنلی اعمال می‌شود؛ نمونه: <code dir="ltr">user_id = @user_id@</code>.
         فقط عبارت شرط پس از WHERE را وارد کنید؛ چند گروه با OR ترکیب می‌شوند.
       </p>
       <p v-else id="record-rule-note" class="hint">برای این فرم، متن فقط ذخیره می‌شود و هنوز بر دسترسی رکوردها اثر ندارد.</p>

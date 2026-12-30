@@ -18,18 +18,24 @@ const today = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric
         <div class="overview-main">
           <span class="overview-badge">فضای کاری شما</span>
           <h2>اطلاعات پرسنل، در یک نگاه</h2>
-          <p>از میانبر زیر به ثبت، جستجو و مدیریت اطلاعات پرسنلی دسترسی داشته باشید.</p>
+          <p>از میانبرهای زیر به ثبت، جستجو و نمایش اطلاعات پرسنلی دسترسی داشته باشید.</p>
           <svg class="overview-illustration" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><circle cx="60" cy="39" r="20"/><path d="M22 99c2-22 17-33 38-33s36 11 38 33"/></svg>
         </div>
       </section>
       <section class="archive-shortcuts" aria-label="فرم‌های پرسنلی">
         <header class="archive-shortcuts__header"><div><h2>دسترسی سریع</h2><p>بخش موردنظر خود را انتخاب کنید.</p></div></header>
-        <ul v-if="canOpen('portal.personnel.information')" class="archive-shortcuts__grid">
-          <li><RouterLink :to="{ name: 'personnel-information' }" class="archive-shortcuts__card">
+        <ul v-if="canOpen('portal.personnel.information') || canOpen('portal.personnel.last_command')" class="archive-shortcuts__grid">
+          <li v-if="canOpen('portal.personnel.information')"><RouterLink :to="{ name: 'personnel-information' }" class="archive-shortcuts__card">
             <span class="archive-shortcuts__top"><span class="archive-shortcuts__icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>
             </span><span class="archive-shortcuts__arrow" aria-hidden="true">←</span></span>
             <span class="archive-shortcuts__text"><strong>اطلاعات پرسنلی</strong><small>ثبت و مدیریت اطلاعات پرسنل</small></span>
+          </RouterLink></li>
+          <li v-if="canOpen('portal.personnel.last_command')"><RouterLink :to="{ name: 'personnel-last-command' }" class="archive-shortcuts__card">
+            <span class="archive-shortcuts__top"><span class="archive-shortcuts__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M5 17c0-2 1.2-3 3-3s3 1 3 3M14 9h4M14 13h4M14 17h4"/></svg>
+            </span><span class="archive-shortcuts__arrow" aria-hidden="true">←</span></span>
+            <span class="archive-shortcuts__text"><strong>نمایش اطلاعات پرسنلی</strong><small>جستجو و مشاهده اطلاعات پرسنل</small></span>
           </RouterLink></li>
         </ul>
         <p v-else role="status">فرمی در دسترس شما نیست.</p>

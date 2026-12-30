@@ -78,7 +78,7 @@ defineExpose({ reload: load, removeApproved })
 </script>
 <template>
   <component :is="pdfArchive ? 'section' : 'main'" dir="rtl" class="ui-page ui-archive" :class="pdfArchive ? 'min-w-0 ui-panel p-2 sm:p-5' : 'min-h-screen px-3 py-8 sm:px-10'">
-    <div class="mx-auto max-w-6xl">
+    <div class="mx-auto max-w-none">
       <header class="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
         <h2 v-if="pdfArchive" class="text-xl font-bold">صف PDFهای در انتظار تأیید</h2>
         <h1 v-else class="text-xl font-bold">سامانه بایگانی اسناد</h1>
@@ -86,7 +86,7 @@ defineExpose({ reload: load, removeApproved })
       <slot name="archive-actions" />
       <p v-if="demo" class="my-4 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">بایگانی آزمایشی — همهٔ شناسه‌ها، نام‌ها و مدارک ساختگی‌اند.</p>
       <div class="my-5 flex flex-wrap gap-3">
-        <input v-if="pdfArchive" v-model="search" type="search" aria-label="جستجو در PDFهای نمایش‌داده‌شده" placeholder="جستجو در فایل‌های نمایش‌داده‌شده…" class="ui-field min-w-0 flex-auto sm:flex-1" />
+        <slot name="archive-filter" />
         <button v-if="pdfArchive" type="button" :aria-pressed="showThumbnails" @click="showThumbnails = !showThumbnails" class="rounded-xl border border-white/20 px-4 py-2">{{ showThumbnails ? 'نمای آیکون' : 'نمای پیش‌نمایش' }}</button>
         <select v-else-if="kindLevel > 0" v-model="kind" :disabled="!canFilterKind" aria-label="نوع سند" class="ui-field sm:max-w-xs"><option value="all">همهٔ فایل‌ها</option><option value="pdf">PDF</option><option value="image">تصاویر</option></select>
         <button v-if="reloadLevel > 0" type="button" :disabled="reloadLevel !== 2 || loading || (!pdfArchive && (!canFindPersonnel || !submitted || submitted !== personnelSearch.trim()))" @click="reload" class="rounded-xl border border-white/20 px-4 py-2 disabled:opacity-40">بازخوانی</button>
@@ -95,7 +95,7 @@ defineExpose({ reload: load, removeApproved })
       <p v-if="loading" role="status">در حال خواندن بایگانی…</p>
       <div class="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
         <aside class="ui-panel min-w-0 max-h-[75vh] overflow-auto p-3 sm:p-4">
-          <button type="button" @click="selected = null" class="mb-3 w-full rounded-lg ui-subtle p-3 text-right ui-accent">{{ pdfArchive ? 'همهٔ موارد سطح اصلی' : 'همهٔ پرسنل' }} · {{ formatCount(total) }} {{ pdfArchive ? 'مورد' : 'پرسنل' }}</button>
+          <button type="button" @click="selected = null" class="mb-3 w-full rounded-lg ui-subtle p-3 text-right ui-accent">{{ pdfArchive ? 'دسته‌بندی پایه' : 'همهٔ پرسنل' }} · {{ formatCount(total) }} {{ pdfArchive ? 'مورد' : 'پرسنل' }}</button>
           <input v-if="personnelSearchLevel > 0" v-model="personnelSearch" :readonly="!canFindPersonnel" @keydown.enter.prevent="!$event.isComposing && findPersonnel()" type="search" maxlength="200" :placeholder="pdfArchive ? 'نام پوشه یا فایل در سطح اصلی…' : 'شماره پرسنلی را وارد کنید و Enter بزنید'" :aria-label="pdfArchive ? 'جستجوی پوشه‌ها و فایل‌های سطح اصلی' : 'جستجوی شماره پرسنلی با Enter'" class="ui-field mb-3 text-sm" />
           <ArchiveBranch :key="treeVersion" :nodes="filteredTree" :selected="selected?.path" :searching="!!needle || kind !== 'all'" :plain-icons="pdfArchive" :icon-only="!pdfArchive" :can-open="canOpen" @select="choose" @expand="expand" />
           <p v-if="(pdfArchive || submitted) && !loading && !error && !filteredTree.length" class="p-3 text-sm text-slate-400">موردی پیدا نشد.</p>
@@ -125,6 +125,9 @@ defineExpose({ reload: load, removeApproved })
                   <ArchiveCategoryIcon :name="file.category.icon_key" class="h-5 w-5 shrink-0" />
                   <bdi class="min-w-0 break-words">{{ file.category.title }}</bdi>
                 </span>
+                <span v-if="!pdfArchive && file.category?.archive_category_value_name" class="mt-2 inline-flex max-w-full items-center rounded-md bg-emerald-400/10 px-2 py-1 text-xs text-emerald-200">
+                  <bdi class="min-w-0 break-words">نوع دسته‌بندی بایگانی: {{ file.category.archive_category_value_name }}</bdi>
+                </span>
                 <p class="mt-2 break-words text-xs leading-5 text-slate-500">{{ file.path.split('/').slice(0,-1).join(' / ') }}</p>
               </div>
               </button>
@@ -144,6 +147,9 @@ defineExpose({ reload: load, removeApproved })
             <div v-if="!pdfArchive && activeFile.category" class="flex items-center gap-2 text-sm text-sky-200">
               <ArchiveCategoryIcon :name="activeFile.category.icon_key" class="h-5 w-5 shrink-0" />
               <bdi class="min-w-0 break-words">{{ activeFile.category.title }}</bdi>
+            </div>
+            <div v-if="!pdfArchive && activeFile.category?.archive_category_value_name" class="text-sm text-emerald-200">
+              نوع دسته‌بندی بایگانی: <bdi>{{ activeFile.category.archive_category_value_name }}</bdi>
             </div>
             <nav class="flex flex-wrap items-center justify-center gap-2 text-sm sm:gap-4" aria-label="ورق‌زدن فایل‌ها">
               <button type="button" :disabled="previewIndex <= 0" aria-keyshortcuts="ArrowRight" class="rounded-lg border border-white/20 px-3 py-2 hover:bg-white/10 disabled:opacity-40" @click="stepPreview(-1)"><span aria-hidden="true">→</span> فایل قبلی</button>

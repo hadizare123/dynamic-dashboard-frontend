@@ -17,7 +17,7 @@ export function buildChart(rows) {
   return root
 }
 
-export function searchChart(root, query, limit = 8) {
+export function searchChart(root, query, limit = 8, appointments = {}) {
   const key = normalize(query)
   if (!root || !key) return { count: 0, matches: [] }
   const found = []
@@ -27,6 +27,15 @@ export function searchChart(root, query, limit = 8) {
       kind: node.kind, name: node.title, title: node.title, code: node.code, unitName: node.unitName,
       path: node.id, trail: nextTrail, branchName: titles.join(' / '),
     })
+    for (const appointment of appointments[node.id] ?? []) {
+      const name = appointment.name ?? [appointment.person_name, appointment.person_family].filter(Boolean).join(' ')
+      const personnelIdentifier = appointment.personnelIdentifier ?? appointment.personnel_identifier
+      if (normalize(name).includes(key) || normalize(personnelIdentifier).includes(key)) found.push({
+        kind: 'person', name, title: node.title, code: personnelIdentifier, unitName: node.unitName,
+        path: node.id, trail: nextTrail, branchName: titles.join(' / '),
+        appointmentId: appointment.appointmentId, staffId: appointment.id,
+      })
+    }
     node.children.forEach(child => visit(child, nextTrail, [...titles, node.title]))
   }
   visit(root, [], [])

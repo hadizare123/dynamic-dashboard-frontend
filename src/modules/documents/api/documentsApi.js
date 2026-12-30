@@ -36,8 +36,13 @@ async function approvalRequest(path, options) {
 }
 
 export const fetchApprovalCategories = () => approvalRequest('/pdf/categories')
-export const approveArchivePdf = (path, categoryId) => approvalRequest('/pdf/approve', {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, category_id: categoryId }),
+export const fetchArchiveCategoryValues = () => approvalRequest('/pdf/base-category-values')
+export const approveArchivePdf = (path, categoryId, archiveCategoryValueId) => approvalRequest('/pdf/approve', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+    path,
+    category_id: categoryId,
+    archive_category_value_id: archiveCategoryValueId,
+  }),
 })
 
 const archiveEndpoint = pdf => pdf ? '/api/documents/pdf' : '/api/documents'

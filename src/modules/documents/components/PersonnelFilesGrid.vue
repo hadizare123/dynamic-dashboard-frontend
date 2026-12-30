@@ -9,6 +9,7 @@ const sortDirection = ref(1)
 const columns = [
   { key: 'personnel_number', label: 'شماره', width: 120 },
   { key: 'name', label: 'عنوان', width: 220 },
+  { key: 'archive_category_value', label: 'دسته‌بندی پایه', width: 180 },
   { key: 'tag_code', label: 'کد دسته‌بندی', width: 135 },
   { key: 'category', label: 'دسته‌بندی', width: 180 },
   { key: 'inserted_at', label: 'تاریخ و زمان درج', width: 200 },
@@ -22,6 +23,7 @@ const sorted = computed(() => {
   if (!visibleColumns.value.some(column => column.key === sortColumn.value)) return props.files
   const value = file => {
     if (sortColumn.value === 'category') return file.category?.title || ''
+    if (sortColumn.value === 'archive_category_value') return file.category?.archive_category_value_name || ''
     if (sortColumn.value === 'inserted_at') return file.inserted_at ? Date.parse(file.inserted_at) : ''
     return file[sortColumn.value] ?? ''
   }
@@ -83,9 +85,9 @@ function resizeKey(event, column) {
     <input id="personnel-grid-search" type="search" :value="search" :readonly="searchLevel !== 2" placeholder="جستجو در همهٔ ستون‌ها…"
       @input="searchLevel === 2 && emit('update:search', $event.target.value)">
   </div>
-  <div class="files-grid" role="region" aria-label="جدول پرونده‌ها" tabindex="0">
+  <div class="files-grid" role="region" aria-label="جدول اسناد" tabindex="0">
     <div class="grid-toolbar">
-      <div class="grid-title"><span class="grid-dot" aria-hidden="true"></span><strong>فهرست پرونده‌ها</strong><span class="grid-subtitle">برای مشاهده سند، یک ردیف را انتخاب کنید</span></div>
+      <div class="grid-title"><span class="grid-dot" aria-hidden="true"></span><strong>فهرست اسناد</strong><span class="grid-subtitle">برای مشاهده سند، یک ردیف را انتخاب کنید</span></div>
     </div>
     <table>
       <colgroup><col class="row-number-column" /><col v-for="column in visibleColumns" :key="column.key" :style="{ width: widths[column.key] + 'px' }"></col></colgroup>
@@ -114,6 +116,7 @@ function resizeKey(event, column) {
           <td v-if="columnLevels.personnel_number > 0"><bdi class="cell-text">{{ file.personnel_number ?? '—' }}</bdi></td>
           <td v-if="columnLevels.name > 0" :title="file.name"><span class="cell-text">{{ file.name }}</span></td>
           <td v-if="columnLevels.tag_code > 0" :title="file.tag_code"><bdi class="cell-text">{{ file.tag_code ?? '—' }}</bdi></td>
+          <td v-if="columnLevels.archive_category_value > 0" :title="file.category?.archive_category_value_name || 'بدون دسته‌بندی پایه'"><span class="cell-text">{{ file.category?.archive_category_value_name || '—' }}</span></td>
           <td v-if="columnLevels.category > 0" :title="file.category?.title || 'بدون دسته‌بندی'">
             <span v-if="file.category" class="category">
               <ArchiveCategoryIcon :name="file.category.icon_key" class="h-5 w-5 shrink-0" />
@@ -137,8 +140,7 @@ function resizeKey(event, column) {
 .grid-search input:focus-visible { outline: none; border-color: var(--skin-accent, #93c5fd); box-shadow: var(--entry-focus-shadow, 0 0 0 3px color-mix(in srgb, var(--skin-accent, #93c5fd) 25%, transparent)); }
 .empty-grid { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 18px; color: var(--skin-muted, #aab1bf); font-size: 13px; }
 .empty-icon { color: var(--skin-accent, #93c5fd); font-size: 1.4rem; }
-.files-grid { max-height: 442px; overflow: auto; border: 1px solid var(--skin-line, #6b7280); border-radius: 12px; background: var(--skin-panel, #211f2a); box-shadow: 0 9px 20px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.08); scrollbar-width: none; -ms-overflow-style: none; }
-.files-grid::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.files-grid { max-height: 442px; overflow-x: auto; overflow-y: auto; border: 1px solid var(--skin-line, #6b7280); border-radius: 12px; background: var(--skin-panel, #211f2a); box-shadow: 0 9px 20px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.08); }
 .grid-toolbar { display: flex; align-items: center; padding: 13px 16px; border-bottom: 1px solid var(--skin-line, #4b4652); background: color-mix(in srgb, var(--skin-text, #e4e8f2) 5%, var(--skin-panel, #211f2a)); }
 .grid-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .grid-title strong { font-size: .92rem; white-space: nowrap; }

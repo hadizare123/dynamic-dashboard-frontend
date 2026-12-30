@@ -9,6 +9,8 @@ const resourceByRoute = {
   systems: 'portal',
   'portal-personnel': 'portal.personnel',
   'personnel-information': 'portal.personnel.information',
+  'personnel-appointments': 'portal.personnel.last_command.appointments',
+  'base-information': 'portal.base_information',
   'portal-organization-chart': 'portal.organization_chart',
   'organization-home': 'portal.organization_chart',
   'organization-periods': 'portal.organization_chart.periods',
@@ -31,6 +33,7 @@ const routes = [
   { path: '/access', name: 'access-landing', component: () => import('../views/AccessLanding.vue'), meta: { standalone: true } },
   { path: '/systems', component: () => import('../views/SystemsView.vue'), meta: { standalone: true, portal: true, systemCode: 'portal' }, children: [
     { path: '', name: 'systems' },
+    { path: 'base-information', name: 'base-information', component: () => import('../views/BaseInformation.vue'), meta: { portalBaseInformation: true } },
     { path: 'evaluation', name: 'portal-evaluation', component: () => import('../views/SystemPreviewView.vue'), props: { kind: 'evaluation' }, meta: { portalPreview: true } },
     { path: 'settings/users', name: 'portal-users', component: () => import('../views/UserSettingsView.vue'), meta: { requiresAdmin: true, portalSettings: true } },
     { path: 'settings/roles', name: 'portal-roles', component: () => import('../views/RoleSettingsView.vue'), meta: { requiresAdmin: true, portalSettings: true } },
